@@ -34,6 +34,115 @@ export type Database = {
   }
   public: {
     Tables: {
+      expense_splits: {
+        Row: {
+          expense_id: string
+          share_minor: number
+          user_id: string
+        }
+        Insert: {
+          expense_id: string
+          share_minor: number
+          user_id: string
+        }
+        Update: {
+          expense_id?: string
+          share_minor?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_splits_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_splits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expenses: {
+        Row: {
+          amount_base_minor: number
+          amount_original_minor: number
+          category: string
+          comment: string | null
+          created_at: string
+          created_by: string
+          currency: string
+          expense_date: string
+          id: string
+          payer_id: string
+          rate_to_base: number
+          split_type: string
+          title: string
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount_base_minor: number
+          amount_original_minor: number
+          category: string
+          comment?: string | null
+          created_at?: string
+          created_by: string
+          currency: string
+          expense_date: string
+          id?: string
+          payer_id: string
+          rate_to_base?: number
+          split_type: string
+          title: string
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount_base_minor?: number
+          amount_original_minor?: number
+          category?: string
+          comment?: string | null
+          created_at?: string
+          created_by?: string
+          currency?: string
+          expense_date?: string
+          id?: string
+          payer_id?: string
+          rate_to_base?: number
+          split_type?: string
+          title?: string
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_payer_id_fkey"
+            columns: ["payer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -54,6 +163,68 @@ export type Database = {
           id?: string
         }
         Relationships: []
+      }
+      settlements: {
+        Row: {
+          amount_minor: number
+          created_at: string
+          created_by: string
+          from_user: string
+          id: string
+          settled_on: string
+          to_user: string
+          trip_id: string
+        }
+        Insert: {
+          amount_minor: number
+          created_at?: string
+          created_by: string
+          from_user: string
+          id?: string
+          settled_on: string
+          to_user: string
+          trip_id: string
+        }
+        Update: {
+          amount_minor?: number
+          created_at?: string
+          created_by?: string
+          from_user?: string
+          id?: string
+          settled_on?: string
+          to_user?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "settlements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "settlements_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "settlements_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "settlements_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       trip_members: {
         Row: {
@@ -140,8 +311,46 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_expense: {
+        Args: {
+          p_amount_minor: number
+          p_category: string
+          p_comment?: string
+          p_expense_date: string
+          p_payer_id: string
+          p_shares: Json
+          p_split_type: string
+          p_title: string
+          p_trip_id: string
+        }
+        Returns: string
+      }
+      create_transfer: {
+        Args: {
+          p_amount_minor: number
+          p_from_user: string
+          p_settled_on: string
+          p_to_user: string
+          p_trip_id: string
+        }
+        Returns: string
+      }
       is_trip_member: { Args: { _trip_id: string }; Returns: boolean }
       trip_role: { Args: { _trip_id: string }; Returns: string }
+      update_expense: {
+        Args: {
+          p_amount_minor: number
+          p_category: string
+          p_comment?: string
+          p_expense_date: string
+          p_expense_id: string
+          p_payer_id: string
+          p_shares: Json
+          p_split_type: string
+          p_title: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

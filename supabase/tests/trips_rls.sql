@@ -8,8 +8,16 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('33333333-3333-3333-3333-333333333333', 'observer@test.local', '{"display_name": "Observer"}'),
   ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"display_name": "Outsider"}');
 
+-- Считаем только по id фикстуры: supabase/seed.sql теперь сидит demo-пользователей
+-- (d0000001...-d0000004...), поэтому абсолютный count(*) по всей таблице
+-- больше не отражает только эту фикстуру.
 select is(
-  (select count(*)::int from public.profiles),
+  (select count(*)::int from public.profiles where id in (
+    '11111111-1111-1111-1111-111111111111',
+    '22222222-2222-2222-2222-222222222222',
+    '33333333-3333-3333-3333-333333333333',
+    '44444444-4444-4444-4444-444444444444'
+  )),
   4,
   'триггер handle_new_user создал 4 профиля из auth.users'
 );

@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,16 +17,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  DEMO_MEMBERS,
-  DEMO_SEGMENTS,
-  DEMO_TRIP,
-  type DemoExpense,
-  type DemoExpenseCategory,
-} from "@/mocks/demo-trip";
+import { createClient } from "@/lib/supabase/client";
+import { getTrip, getTripMembers, getExpenseSplits, type TripMemberWithProfile } from "@/lib/supabase/trip-data";
+import { queryKeys } from "@/lib/query-keys";
 import { checkExactSplit, formatMoney, minorToDecimalString, parseMoneyInput, splitEqual } from "@/lib/money";
 
-const CATEGORY_LABEL: Record<DemoExpenseCategory, string> = {
+const CATEGORY_LABEL: Record<string, string> = {
   accommodation: "Проживание",
   transport: "Транспорт",
   food: "Еда",
@@ -33,39 +31,122 @@ const CATEGORY_LABEL: Record<DemoExpenseCategory, string> = {
   other: "Прочее",
 };
 
-const PAYER_ITEMS = Object.fromEntries(DEMO_MEMBERS.map((m) => [m.id, m.displayName]));
-const SEGMENT_ITEMS = {
-  none: "Без сегмента",
-  ...Object.fromEntries(DEMO_SEGMENTS.map((s) => [s.id, s.title])),
-};
+interface InitialExpenseValues {
+  title: string;
+  amountInput: string;
+  expenseDate: string;
+  payerId: string;
+  category: string;
+  splitType: "equal" | "exact";
+  participantIds: string[];
+  exactShares: Record<string, string>;
+}
 
-export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }) {
-  const [title, setTitle] = useState(initialExpense?.title ?? "");
-  const [amountInput, setAmountInput] = useState(
-    initialExpense ? minorToDecimalString(initialExpense.amountOriginalMinor, DEMO_TRIP.baseCurrency) : "",
-  );
-  const [segmentId, setSegmentId] = useState<string>(initialExpense?.segmentId ?? "none");
-  const [splitType, setSplitType] = useState<"equal" | "exact">(initialExpense?.splitType ?? "equal");
+/**
+ * Загружает поездку, активных участников и (при редактировании) сам расход,
+ * затем передаёт их как начальные значения в ExpenseFormFields. Данные
+ * приходят асинхронно, поэтому форма с полями монтируется только когда они
+ * готовы — состояние полей инициализируется из props, без useEffect.
+ */
+export function ExpenseForm({ tripId, expenseId }: { tripId: string; expenseId?: string }) {
+  const supabase = createClient();
+  const isEdit = Boolean(expenseId);
 
-  const segmentMemberIds = useMemo(() => {
-    const segment = DEMO_SEGMENTS.find((s) => s.id === segmentId);
-    return segment ? segment.memberIds : DEMO_MEMBERS.map((m) => m.id);
-  }, [segmentId]);
-
-  const [participantIds, setParticipantIds] = useState<string[]>(
-    initialExpense?.splits.map((s) => s.memberId) ?? segmentMemberIds,
-  );
-
-  const [exactShares, setExactShares] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    initialExpense?.splits.forEach((s) => {
-      initial[s.memberId] = minorToDecimalString(s.shareMinor, DEMO_TRIP.baseCurrency);
-    });
-    return initial;
+  const { data: trip } = useQuery({
+    queryKey: queryKeys.trip.detail(tripId),
+    queryFn: () => getTrip(supabase, tripId),
   });
 
-  // US07/US08: разбор ввода суммы только через parseMoneyInput, без parseFloat.
-  const parsedAmount = parseMoneyInput(amountInput, DEMO_TRIP.baseCurrency);
+  const { data: members } = useQuery({
+    queryKey: queryKeys.tripMembers.list(tripId),
+    queryFn: () => getTripMembers(supabase, tripId),
+  });
+
+  const { data: expenseData } = useQuery({
+    queryKey: queryKeys.expenses.detail(tripId, expenseId ?? ""),
+    queryFn: async () => {
+      const { data: expense, error } = await supabase.from("expenses").select("*").eq("id", expenseId!).single();
+      if (error) throw error;
+      const splits = await getExpenseSplits(supabase, [expense.id]);
+      return { expense, splits };
+    },
+    enabled: isEdit,
+  });
+
+  if (!trip || !members || (isEdit && !expenseData)) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-sm text-muted-foreground">Загрузка…</CardContent>
+      </Card>
+    );
+  }
+
+  const activeMembers = members.filter((m) => m.status === "active");
+  const baseCurrency = trip.base_currency;
+
+  const initialValues: InitialExpenseValues = expenseData
+    ? {
+        title: expenseData.expense.title,
+        amountInput: minorToDecimalString(expenseData.expense.amount_base_minor, expenseData.expense.currency),
+        expenseDate: expenseData.expense.expense_date,
+        payerId: expenseData.expense.payer_id,
+        category: expenseData.expense.category,
+        splitType: expenseData.expense.split_type as "equal" | "exact",
+        participantIds: expenseData.splits.map((s) => s.user_id),
+        exactShares: Object.fromEntries(
+          expenseData.splits.map((s) => [s.user_id, minorToDecimalString(s.share_minor, expenseData.expense.currency)]),
+        ),
+      }
+    : {
+        title: "",
+        amountInput: "",
+        expenseDate: "",
+        payerId: activeMembers[0]?.user_id ?? "",
+        category: "other",
+        splitType: "equal",
+        participantIds: activeMembers.map((m) => m.user_id),
+        exactShares: {},
+      };
+
+  return (
+    <ExpenseFormFields
+      tripId={tripId}
+      expenseId={expenseId}
+      baseCurrency={baseCurrency}
+      activeMembers={activeMembers}
+      initialValues={initialValues}
+    />
+  );
+}
+
+function ExpenseFormFields({
+  tripId,
+  expenseId,
+  baseCurrency,
+  activeMembers,
+  initialValues,
+}: {
+  tripId: string;
+  expenseId?: string;
+  baseCurrency: string;
+  activeMembers: TripMemberWithProfile[];
+  initialValues: InitialExpenseValues;
+}) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const supabase = createClient();
+  const isEdit = Boolean(expenseId);
+
+  const [title, setTitle] = useState(initialValues.title);
+  const [amountInput, setAmountInput] = useState(initialValues.amountInput);
+  const [expenseDate, setExpenseDate] = useState(initialValues.expenseDate);
+  const [payerId, setPayerId] = useState(initialValues.payerId);
+  const [category, setCategory] = useState(initialValues.category);
+  const [splitType, setSplitType] = useState<"equal" | "exact">(initialValues.splitType);
+  const [participantIds, setParticipantIds] = useState<string[]>(initialValues.participantIds);
+  const [exactShares, setExactShares] = useState<Record<string, string>>(initialValues.exactShares);
+
+  const parsedAmount = parseMoneyInput(amountInput, baseCurrency);
   const amountError =
     amountInput.trim() === ""
       ? null
@@ -79,31 +160,65 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
   const equalPreview = splitEqual(totalMinor, participantIds);
 
   const exactShareValues = participantIds.reduce<Record<string, number>>((acc, id) => {
-    const parsed = parseMoneyInput(exactShares[id] ?? "", DEMO_TRIP.baseCurrency);
+    const parsed = parseMoneyInput(exactShares[id] ?? "", baseCurrency);
     acc[id] = parsed !== null && parsed > 0 ? parsed : 0;
     return acc;
   }, {});
-  // US02/US03, BR-04: сумма долей сверяется с суммой расхода через checkExactSplit.
   const { balanced: exactBalanced, remainder } = checkExactSplit(totalMinor, exactShareValues);
 
   function toggleParticipant(id: string) {
-    setParticipantIds((prev) =>
-      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id],
-    );
+    setParticipantIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
   }
 
   const canSave =
     amountError === null &&
     totalMinor > 0 &&
     participantIds.length > 0 &&
+    title.trim() !== "" &&
+    payerId !== "" &&
     (splitType === "equal" || exactBalanced);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const shares = splitType === "equal" ? equalPreview : exactShareValues;
+      if (isEdit) {
+        const { error } = await supabase.rpc("update_expense", {
+          p_expense_id: expenseId!,
+          p_payer_id: payerId,
+          p_title: title,
+          p_category: category,
+          p_expense_date: expenseDate,
+          p_amount_minor: totalMinor,
+          p_split_type: splitType,
+          p_shares: shares,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("create_expense", {
+          p_trip_id: tripId,
+          p_payer_id: payerId,
+          p_title: title,
+          p_category: category,
+          p_expense_date: expenseDate,
+          p_amount_minor: totalMinor,
+          p_split_type: splitType,
+          p_shares: shares,
+        });
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.expenses.list(tripId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.balances.detail(tripId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers.list(tripId) });
+      router.push(`/trips/${tripId}/expenses`);
+    },
+  });
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {initialExpense ? "Изменить расход" : "Новый расход"}
-        </CardTitle>
+        <CardTitle className="text-base">{isEdit ? "Изменить расход" : "Новый расход"}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -119,7 +234,7 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
 
         <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="expense-amount">Сумма ({DEMO_TRIP.baseCurrency})</Label>
+            <Label htmlFor="expense-amount">Сумма ({baseCurrency})</Label>
             <Input
               id="expense-amount"
               type="text"
@@ -139,7 +254,8 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
             <Input
               id="expense-date"
               type="date"
-              defaultValue={initialExpense?.expenseDate}
+              value={expenseDate}
+              onChange={(e) => setExpenseDate(e.target.value)}
               data-testid="expense-date"
             />
           </div>
@@ -148,14 +264,14 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
         <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="expense-payer">Плательщик</Label>
-            <Select defaultValue={initialExpense?.payerId ?? "aidos"} items={PAYER_ITEMS}>
+            <Select value={payerId} onValueChange={(value) => setPayerId(value ?? "")}>
               <SelectTrigger id="expense-payer" data-testid="expense-payer">
-                <SelectValue />
+                <SelectValue placeholder="Выберите плательщика" />
               </SelectTrigger>
               <SelectContent>
-                {DEMO_MEMBERS.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.displayName}
+                {activeMembers.map((m) => (
+                  <SelectItem key={m.user_id} value={m.user_id}>
+                    {m.display_name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -163,7 +279,7 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="expense-category">Категория</Label>
-            <Select defaultValue={initialExpense?.category ?? "other"} items={CATEGORY_LABEL}>
+            <Select value={category} onValueChange={(value) => setCategory(value ?? "other")}>
               <SelectTrigger id="expense-category" data-testid="expense-category">
                 <SelectValue />
               </SelectTrigger>
@@ -179,44 +295,16 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="expense-segment">Сегмент (необязательно)</Label>
-          <Select
-            value={segmentId}
-            items={SEGMENT_ITEMS}
-            onValueChange={(value) => {
-              setSegmentId(value ?? "none");
-              const nextMembers =
-                value === "none"
-                  ? DEMO_MEMBERS.map((m) => m.id)
-                  : DEMO_SEGMENTS.find((s) => s.id === value)?.memberIds ?? [];
-              setParticipantIds(nextMembers);
-            }}
-          >
-            <SelectTrigger id="expense-segment" data-testid="expense-segment">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Без сегмента</SelectItem>
-              {DEMO_SEGMENTS.map((segment) => (
-                <SelectItem key={segment.id} value={segment.id}>
-                  {segment.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-col gap-2">
           <Label>Участники расхода</Label>
           <div className="flex flex-col gap-2 rounded-md border p-3">
-            {DEMO_MEMBERS.map((member) => (
-              <label key={member.id} className="flex items-center gap-2 text-sm">
+            {activeMembers.map((member) => (
+              <label key={member.user_id} className="flex items-center gap-2 text-sm">
                 <Checkbox
-                  checked={participantIds.includes(member.id)}
-                  onCheckedChange={() => toggleParticipant(member.id)}
-                  data-testid={`expense-participant-${member.id}`}
+                  checked={participantIds.includes(member.user_id)}
+                  onCheckedChange={() => toggleParticipant(member.user_id)}
+                  data-testid={`expense-participant-${member.user_id}`}
                 />
-                {member.displayName}
+                {member.display_name}
               </label>
             ))}
           </div>
@@ -238,13 +326,11 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
           {splitType === "equal" ? (
             <div className="flex flex-col divide-y rounded-md border text-sm">
               {participantIds.map((id) => {
-                const member = DEMO_MEMBERS.find((m) => m.id === id)!;
+                const member = activeMembers.find((m) => m.user_id === id);
                 return (
                   <div key={id} className="flex justify-between px-3 py-2">
-                    <span>{member.displayName}</span>
-                    <span className="font-medium">
-                      {formatMoney(equalPreview[id] ?? 0, DEMO_TRIP.baseCurrency)}
-                    </span>
+                    <span>{member?.display_name}</span>
+                    <span className="font-medium">{formatMoney(equalPreview[id] ?? 0, baseCurrency)}</span>
                   </div>
                 );
               })}
@@ -252,18 +338,16 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
           ) : (
             <div className="flex flex-col gap-2">
               {participantIds.map((id) => {
-                const member = DEMO_MEMBERS.find((m) => m.id === id)!;
+                const member = activeMembers.find((m) => m.user_id === id);
                 return (
                   <div key={id} className="flex items-center justify-between gap-3">
-                    <span className="text-sm">{member.displayName}</span>
+                    <span className="text-sm">{member?.display_name}</span>
                     <Input
                       type="text"
                       inputMode="decimal"
                       className="w-32"
                       value={exactShares[id] ?? ""}
-                      onChange={(e) =>
-                        setExactShares((prev) => ({ ...prev, [id]: e.target.value }))
-                      }
+                      onChange={(e) => setExactShares((prev) => ({ ...prev, [id]: e.target.value }))}
                       data-testid={`expense-exact-share-${id}`}
                     />
                   </div>
@@ -275,17 +359,27 @@ export function ExpenseForm({ initialExpense }: { initialExpense?: DemoExpense }
               >
                 {remainder === 0
                   ? "Сумма долей сходится с суммой расхода"
-                  : `Не распределено: ${formatMoney(remainder, DEMO_TRIP.baseCurrency)}`}
+                  : `Не распределено: ${formatMoney(remainder, baseCurrency)}`}
               </p>
             </div>
           )}
         </div>
 
+        {mutation.isError && (
+          <p className="text-sm text-destructive" data-testid="expense-submit-error">
+            Не удалось сохранить расход. Проверьте данные и попробуйте снова.
+          </p>
+        )}
+
         <div className="flex justify-end gap-2 pt-2">
-          <Link href={`/trips/${DEMO_TRIP.id}/expenses`} className={buttonVariants({ variant: "outline" })}>
+          <Link href={`/trips/${tripId}/expenses`} className={buttonVariants({ variant: "outline" })}>
             Отмена
           </Link>
-          <Button disabled={!canSave} data-testid="expense-submit">
+          <Button
+            disabled={!canSave || mutation.isPending}
+            onClick={() => mutation.mutate()}
+            data-testid="expense-submit"
+          >
             Сохранить
           </Button>
         </div>
