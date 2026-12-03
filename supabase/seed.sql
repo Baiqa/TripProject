@@ -21,16 +21,16 @@ insert into auth.users (
   created_at, updated_at
 ) values
   ('00000000-0000-0000-0000-000000000000', 'd0000001-0000-0000-0000-000000000001', 'authenticated', 'authenticated',
-   'aidos@demo.local', crypt('password123', gen_salt('bf')), now(),
+   'aidos@demo.local', extensions.crypt('password123', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{"display_name":"Айдос Нурланов"}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', 'd0000002-0000-0000-0000-000000000002', 'authenticated', 'authenticated',
-   'dana@demo.local', crypt('password123', gen_salt('bf')), now(),
+   'dana@demo.local', extensions.crypt('password123', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{"display_name":"Дана Сатпаева"}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', 'd0000003-0000-0000-0000-000000000003', 'authenticated', 'authenticated',
-   'erlan@demo.local', crypt('password123', gen_salt('bf')), now(),
+   'erlan@demo.local', extensions.crypt('password123', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{"display_name":"Ерлан Жумабеков"}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', 'd0000004-0000-0000-0000-000000000004', 'authenticated', 'authenticated',
-   'madina@demo.local', crypt('password123', gen_salt('bf')), now(),
+   'madina@demo.local', extensions.crypt('password123', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{"display_name":"Мадина Ахметова"}', now(), now());
 
 -- GoTrue ищет пользователя по identities при password-логине.
