@@ -1,9 +1,19 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +33,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getTrip, type TripMemberWithProfile } from "@/lib/supabase/trip-data";
 import { queryKeys } from "@/lib/query-keys";
 import { formatMoney } from "@/lib/money";
+import { useCurrentUserId } from "@/hooks/use-current-user";
 import { useTripBalances } from "@/hooks/use-trip-balances";
 import { MoreVertical } from "lucide-react";
 
@@ -54,6 +65,7 @@ function MemberActions({ member }: { member: TripMemberWithProfile }) {
 
 export function MembersList({ tripId }: { tripId: string }) {
   const supabase = createClient();
+  const userId = useCurrentUserId();
   const { members, balances } = useTripBalances(tripId);
   const { data: trip } = useQuery({
     queryKey: queryKeys.trip.detail(tripId),
@@ -61,14 +73,57 @@ export function MembersList({ tripId }: { tripId: string }) {
   });
   const baseCurrency = trip?.base_currency ?? "KZT";
 
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteLink, setInviteLink] = useState("");
+
+  const createInviteMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase
+        .from("trip_invites")
+        .insert({ trip_id: tripId, created_by: userId! })
+        .select("token")
+        .single();
+      if (error) throw error;
+      return data.token;
+    },
+    onSuccess: (token) => {
+      setInviteLink(`${window.location.origin}/invite/${token}`);
+      setInviteDialogOpen(true);
+    },
+  });
+
   return (
     <>
       <TripHeader title="Участники" subtitle={`${members.length} человек`} />
 
       <div className="flex flex-col gap-4 p-4 md:p-6">
         <div className="flex justify-end">
-          <Button data-testid="create-invite-button">Создать приглашение</Button>
+          <Button
+            disabled={createInviteMutation.isPending}
+            onClick={() => createInviteMutation.mutate()}
+            data-testid="create-invite-button"
+          >
+            Создать приглашение
+          </Button>
         </div>
+
+        <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Ссылка-приглашение</DialogTitle>
+              <DialogDescription>Действует 7 дней (MEM-01). Отправьте её тому, кого хотите пригласить.</DialogDescription>
+            </DialogHeader>
+            <Input readOnly value={inviteLink} data-testid="invite-link-input" onFocus={(e) => e.target.select()} />
+            <DialogFooter>
+              <Button
+                onClick={() => navigator.clipboard.writeText(inviteLink)}
+                data-testid="copy-invite-link"
+              >
+                Скопировать
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Мобильные — карточки, таблица на такой ширине не помещается без горизонтальной прокрутки */}
         <div className="flex flex-col divide-y rounded-lg border sm:hidden">

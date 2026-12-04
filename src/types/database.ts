@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "17.1"
-  }
   graphql_public: {
     Tables: {
       [_ in never]: never
@@ -45,7 +40,6 @@ export type Database = {
           share_minor: number
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           expense_id: string
           share_minor: number
@@ -91,7 +85,6 @@ export type Database = {
           trip_id: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           amount_base_minor: number
           amount_original_minor: number
@@ -150,6 +143,76 @@ export type Database = {
           },
         ]
       }
+      itinerary_items: {
+        Row: {
+          booking_url: string | null
+          created_at: string
+          created_by: string
+          ends_at: string | null
+          id: string
+          note: string | null
+          place: string | null
+          planned_cost_minor: number | null
+          segment_id: string | null
+          starts_at: string
+          title: string
+          trip_id: string
+          type: string
+        }
+        Insert: {
+          booking_url?: string | null
+          created_at?: string
+          created_by: string
+          ends_at?: string | null
+          id?: string
+          note?: string | null
+          place?: string | null
+          planned_cost_minor?: number | null
+          segment_id?: string | null
+          starts_at: string
+          title: string
+          trip_id: string
+          type: string
+        }
+        Update: {
+          booking_url?: string | null
+          created_at?: string
+          created_by?: string
+          ends_at?: string | null
+          id?: string
+          note?: string | null
+          place?: string | null
+          planned_cost_minor?: number | null
+          segment_id?: string | null
+          starts_at?: string
+          title?: string
+          trip_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "itinerary_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itinerary_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "segments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itinerary_items_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -157,7 +220,6 @@ export type Database = {
           display_name: string
           id: string
         }
-        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -172,6 +234,84 @@ export type Database = {
         }
         Relationships: []
       }
+      segment_members: {
+        Row: {
+          segment_id: string
+          user_id: string
+        }
+        Insert: {
+          segment_id: string
+          user_id: string
+        }
+        Update: {
+          segment_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "segment_members_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "segments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "segment_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      segments: {
+        Row: {
+          created_at: string
+          created_by: string
+          end_date: string
+          id: string
+          place: string
+          start_date: string
+          title: string
+          trip_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          end_date: string
+          id?: string
+          place: string
+          start_date: string
+          title: string
+          trip_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          end_date?: string
+          id?: string
+          place?: string
+          start_date?: string
+          title?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "segments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "segments_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       settlements: {
         Row: {
           amount_minor: number
@@ -183,7 +323,6 @@ export type Database = {
           to_user: string
           trip_id: string
         }
-        ComputedFields: never
         Insert: {
           amount_minor: number
           created_at?: string
@@ -235,6 +374,51 @@ export type Database = {
           },
         ]
       }
+      trip_invites: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token: string
+          trip_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token?: string
+          trip_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trip_invites_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trip_members: {
         Row: {
           joined_at: string
@@ -243,7 +427,6 @@ export type Database = {
           trip_id: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           joined_at?: string
           role: string
@@ -286,7 +469,6 @@ export type Database = {
           start_date: string
           title: string
         }
-        ComputedFields: never
         Insert: {
           base_currency?: string
           created_at?: string
@@ -346,7 +528,19 @@ export type Database = {
         }
         Returns: string
       }
+      get_invite_preview: {
+        Args: { p_token: string }
+        Returns: {
+          end_date: string
+          member_count: number
+          organizer_name: string
+          start_date: string
+          trip_id: string
+          trip_title: string
+        }[]
+      }
       is_trip_member: { Args: { _trip_id: string }; Returns: boolean }
+      join_trip_via_invite: { Args: { p_token: string }; Returns: string }
       trip_role: { Args: { _trip_id: string }; Returns: string }
       update_expense: {
         Args: {
@@ -380,12 +574,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -409,11 +603,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -434,11 +628,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -459,11 +653,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -476,11 +670,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -497,3 +691,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

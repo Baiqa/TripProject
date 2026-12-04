@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { getCurrentDemoMember } from "@/mocks/demo-trip";
+import { useCurrentUserProfile } from "@/hooks/use-current-user";
 
 export function AppHeader() {
-  const currentUser = getCurrentDemoMember();
+  const { displayName } = useCurrentUserProfile();
+  const initials = displayName ? displayName.slice(0, 2).toUpperCase() : "—";
 
   return (
     <header className="flex items-center justify-between border-b px-4 py-3 md:px-6">
@@ -12,7 +15,7 @@ export function AppHeader() {
       </Link>
       <Link href="/profile" data-testid="nav-profile">
         <Avatar className="size-8">
-          <AvatarFallback>{currentUser.initials}</AvatarFallback>
+          <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
       </Link>
     </header>

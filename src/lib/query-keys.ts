@@ -6,6 +6,9 @@
  * Заполняется по мере появления сущностей (Этап 1: trips, trip members, ...).
  */
 export const queryKeys = {
+  trips: {
+    list: (userId: string) => ["trips", "list", userId] as const,
+  },
   trip: {
     detail: (tripId: string) => ["trips", tripId] as const,
   },
@@ -18,5 +21,14 @@ export const queryKeys = {
   },
   balances: {
     detail: (tripId: string) => ["trips", tripId, "balances"] as const,
+  },
+  segments: {
+    list: (tripId: string) => ["trips", tripId, "segments"] as const,
+  },
+  itinerary: {
+    list: (tripId: string) => ["trips", tripId, "itinerary"] as const,
+  },
+  currentUser: {
+    profile: (userId: string) => ["current-user", userId, "profile"] as const,
   },
 } as const;

@@ -1,36 +1,51 @@
+"use client";
+
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/nav/app-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { DEMO_TRIP_LIST, type DemoTripSummary } from "@/mocks/demo-trip";
-import { formatDemoDate, formatDemoMoney } from "@/mocks/format-demo-money";
+import { createClient } from "@/lib/supabase/client";
+import { getUserTripSummaries, type UserTripSummary } from "@/lib/supabase/trip-data";
+import { queryKeys } from "@/lib/query-keys";
+import { useCurrentUserId } from "@/hooks/use-current-user";
+import { formatDate } from "@/lib/format-date";
+import { formatMoney } from "@/lib/money";
 
-const GROUPS: { status: DemoTripSummary["status"]; title: string }[] = [
+type TripStatus = "current" | "upcoming" | "past";
+
+// TRIP-02: текущая — сегодня между датами поездки включительно.
+function tripStatus(trip: UserTripSummary): TripStatus {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today < trip.start_date) return "upcoming";
+  if (today > trip.end_date) return "past";
+  return "current";
+}
+
+const GROUPS: { status: TripStatus; title: string }[] = [
   { status: "current", title: "Текущие" },
   { status: "upcoming", title: "Предстоящие" },
   { status: "past", title: "Прошедшие" },
 ];
 
-function TripCard({ trip }: { trip: DemoTripSummary }) {
-  const balancePositive = trip.personalBalanceMinor >= 0;
+function TripCard({ trip }: { trip: UserTripSummary }) {
+  const balancePositive = trip.personal_balance_minor >= 0;
 
   return (
     <Link href={`/trips/${trip.id}`} data-testid={`trip-card-${trip.id}`}>
       <Card className="transition-colors hover:bg-secondary/40">
         <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2 text-base">
-            {trip.title}
-          </CardTitle>
+          <CardTitle className="flex items-center justify-between gap-2 text-base">{trip.title}</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            {formatDemoDate(trip.startDate)} – {formatDemoDate(trip.endDate)} · {trip.memberCount} участников
+            {formatDate(trip.start_date)} – {formatDate(trip.end_date)} · {trip.member_count} участников
           </span>
-          {trip.personalBalanceMinor !== 0 && (
+          {trip.personal_balance_minor !== 0 && (
             <Badge variant={balancePositive ? "default" : "destructive"}>
               {balancePositive ? "+" : ""}
-              {formatDemoMoney(trip.personalBalanceMinor, trip.currency)}
+              {formatMoney(trip.personal_balance_minor, trip.base_currency)}
             </Badge>
           )}
         </CardContent>
@@ -40,6 +55,15 @@ function TripCard({ trip }: { trip: DemoTripSummary }) {
 }
 
 export default function TripsPage() {
+  const userId = useCurrentUserId();
+  const supabase = createClient();
+
+  const { data: trips, isLoading } = useQuery({
+    queryKey: queryKeys.trips.list(userId ?? ""),
+    queryFn: () => getUserTripSummaries(supabase, userId!),
+    enabled: userId !== null,
+  });
+
   return (
     <>
       <AppHeader />
@@ -51,21 +75,30 @@ export default function TripsPage() {
           </Link>
         </div>
 
-        {GROUPS.map((group) => {
-          const trips = DEMO_TRIP_LIST.filter((t) => t.status === group.status);
-          if (trips.length === 0) return null;
+        {isLoading && <p className="text-sm text-muted-foreground">Загрузка…</p>}
 
-          return (
-            <section key={group.status} className="flex flex-col gap-3">
-              <h2 className="text-sm font-medium text-muted-foreground">{group.title}</h2>
-              <div className="flex flex-col gap-3">
-                {trips.map((trip) => (
-                  <TripCard key={trip.id} trip={trip} />
-                ))}
-              </div>
-            </section>
-          );
-        })}
+        {trips && trips.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            Пока нет поездок. Создайте первую или перейдите по ссылке-приглашению.
+          </p>
+        )}
+
+        {trips &&
+          GROUPS.map((group) => {
+            const groupTrips = trips.filter((t) => tripStatus(t) === group.status);
+            if (groupTrips.length === 0) return null;
+
+            return (
+              <section key={group.status} className="flex flex-col gap-3">
+                <h2 className="text-sm font-medium text-muted-foreground">{group.title}</h2>
+                <div className="flex flex-col gap-3">
+                  {groupTrips.map((trip) => (
+                    <TripCard key={trip.id} trip={trip} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
       </div>
     </>
   );
