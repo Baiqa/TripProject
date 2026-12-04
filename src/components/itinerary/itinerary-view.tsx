@@ -45,13 +45,15 @@ const ITINERARY_TYPE_LABEL: Record<string, string> = {
   other: "Другое",
 };
 
+// Парсим и шагаем в UTC: смешивать локальную полночь (new Date("...T00:00:00"))
+// с toISOString() (всегда UTC) сдвигает дату на день в часовых поясах восточнее UTC.
 function enumerateDates(start: string, end: string): string[] {
   const dates: string[] = [];
-  const cursor = new Date(`${start}T00:00:00`);
-  const last = new Date(`${end}T00:00:00`);
+  const cursor = new Date(`${start}T00:00:00Z`);
+  const last = new Date(`${end}T00:00:00Z`);
   while (cursor <= last) {
     dates.push(cursor.toISOString().slice(0, 10));
-    cursor.setDate(cursor.getDate() + 1);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return dates;
 }

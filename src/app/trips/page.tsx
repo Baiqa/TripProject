@@ -16,8 +16,11 @@ import { formatMoney } from "@/lib/money";
 type TripStatus = "current" | "upcoming" | "past";
 
 // TRIP-02: текущая — сегодня между датами поездки включительно.
+// Локальная календарная дата, не toISOString() — иначе в часовых поясах
+// восточнее UTC "сегодня" может съехать на предыдущий день.
 function tripStatus(trip: UserTripSummary): TripStatus {
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   if (today < trip.start_date) return "upcoming";
   if (today > trip.end_date) return "past";
   return "current";
