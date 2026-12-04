@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(13);
 
 -- Фикстуры: четыре пользователя auth.users -> триггер handle_new_user создаёт profiles.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -124,6 +124,42 @@ select is(
   (select count(*)::int from public.trip_members where trip_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
   4,
   'организатор может добавить нового участника'
+);
+
+reset role;
+
+-- ===== BR-08: базовая валюта неизменна после первого расхода =====
+set local role authenticated;
+set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+
+update public.trips set base_currency = 'USD'
+  where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+
+select is(
+  (select base_currency from public.trips where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+  'USD',
+  'организатор может менять базовую валюту, пока нет расходов (BR-08)'
+);
+
+reset role;
+
+insert into public.expenses (
+  id, trip_id, payer_id, title, category, expense_date,
+  amount_original_minor, currency, rate_to_base, amount_base_minor, split_type, created_by
+) values (
+  'cccccccc-cccc-cccc-cccc-cccccccccccc', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  '11111111-1111-1111-1111-111111111111', 'Такси', 'transport', '2026-06-02',
+  10000, 'USD', 1, 10000, 'equal', '11111111-1111-1111-1111-111111111111'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+
+select throws_like(
+  $$ update public.trips set base_currency = 'EUR'
+     where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' $$,
+  '%BR-08%',
+  'базовую валюту нельзя изменить после первого расхода (BR-08)'
 );
 
 reset role;
