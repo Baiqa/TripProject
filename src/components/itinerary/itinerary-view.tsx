@@ -1,86 +1,48 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge } from "@/components/ui/badge";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { TripHeader } from "@/components/trips/trip-header";
-import { createClient } from "@/lib/supabase/client";
-import {
-  getItineraryItems,
-  getTrip,
-  getTripMembers,
-  getTripSegments,
-  type ItineraryItemRow,
-} from "@/lib/supabase/trip-data";
-import { queryKeys } from "@/lib/query-keys";
-import { formatDate, formatDateTime } from "@/lib/format-date";
 import { useCurrentUserId } from "@/hooks/use-current-user";
+import { useItineraryData } from "@/hooks/use-itinerary-data";
+import { createClient } from "@/lib/supabase/client";
+import { deleteItineraryItem, deleteSegment } from "@/lib/supabase/itinerary-mutations";
+import type { ItineraryItemRow, SegmentRow } from "@/lib/supabase/trip-data";
+import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
+import { ItemFormDialog } from "./item-form-dialog";
+import { ItineraryTimeline } from "./itinerary-timeline";
+import { SegmentFormDialog } from "./segment-form-dialog";
+import { SegmentList } from "./segment-list";
 
-const ITINERARY_TYPE_LABEL: Record<string, string> = {
-  flight: "Перелёт",
-  train: "Поезд",
-  bus: "Автобус",
-  transfer: "Трансфер",
-  accommodation: "Проживание",
-  activity: "Активность",
-  other: "Другое",
-};
+// key растёт на каждое открытие формы: диалог монтируется заново и берёт свежие defaultValues.
+type FormState<T> = { key: number; entity?: T } | null;
+type PendingDelete = { kind: "segment"; segment: SegmentRow } | { kind: "item"; item: ItineraryItemRow } | null;
 
-// Парсим и шагаем в UTC: смешивать локальную полночь (new Date("...T00:00:00"))
-// с toISOString() (всегда UTC) сдвигает дату на день в часовых поясах восточнее UTC.
-function enumerateDates(start: string, end: string): string[] {
-  const dates: string[] = [];
-  const cursor = new Date(`${start}T00:00:00Z`);
-  const last = new Date(`${end}T00:00:00Z`);
-  while (cursor <= last) {
-    dates.push(cursor.toISOString().slice(0, 10));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return dates;
-}
+let formKey = 0;
 
 export function ItineraryView({ tripId }: { tripId: string }) {
-  const supabase = createClient();
   const userId = useCurrentUserId();
-  const queryClient = useQueryClient();
+  const { trip, members, segments, segmentMembers, items, invalidate } = useItineraryData(tripId);
 
-  const { data: trip } = useQuery({ queryKey: queryKeys.trip.detail(tripId), queryFn: () => getTrip(supabase, tripId) });
-  const { data: members } = useQuery({
-    queryKey: queryKeys.tripMembers.list(tripId),
-    queryFn: () => getTripMembers(supabase, tripId),
-  });
-  const { data: segments } = useQuery({
-    queryKey: queryKeys.segments.list(tripId),
-    queryFn: () => getTripSegments(supabase, tripId),
-  });
-  const { data: items } = useQuery({
-    queryKey: queryKeys.itinerary.list(tripId),
-    queryFn: () => getItineraryItems(supabase, tripId),
+  const [segmentForm, setSegmentForm] = useState<FormState<SegmentRow>>(null);
+  const [itemForm, setItemForm] = useState<FormState<ItineraryItemRow>>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+
+  const deleteMutation = useMutation({
+    mutationFn: (target: NonNullable<PendingDelete>) => {
+      const supabase = createClient();
+      return target.kind === "segment"
+        ? deleteSegment(supabase, target.segment.id)
+        : deleteItineraryItem(supabase, target.item.id);
+    },
+    onSuccess: () => {
+      invalidate();
+      setPendingDelete(null);
+    },
   });
 
-  const [segmentDialogOpen, setSegmentDialogOpen] = useState(false);
-  const [itemDialogOpen, setItemDialogOpen] = useState(false);
-
-  if (!trip || !members || !segments || !items) {
+  if (!trip || !members || !segments || !segmentMembers || !items) {
     return (
       <>
         <TripHeader title="Маршрут" subtitle="Таймлайн по дням" />
@@ -89,351 +51,107 @@ export function ItineraryView({ tripId }: { tripId: string }) {
     );
   }
 
-  const activeMembers = members.filter((m) => m.status === "active");
-  const days = enumerateDates(trip.start_date, trip.end_date);
+  // Роли: маршрут меняют организатор и участник, наблюдатель только смотрит (раздел 3 ТЗ).
+  const me = members.find((m) => m.user_id === userId && m.status === "active");
+  const canEdit = me?.role === "organizer" || me?.role === "member";
 
-  function invalidateItinerary() {
-    queryClient.invalidateQueries({ queryKey: queryKeys.segments.list(tripId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.itinerary.list(tripId) });
+  const memberIdsBySegment = new Map<string, string[]>();
+  for (const sm of segmentMembers) {
+    memberIdsBySegment.set(sm.segment_id, [...(memberIdsBySegment.get(sm.segment_id) ?? []), sm.user_id]);
   }
+
+  function openDelete(target: NonNullable<PendingDelete>) {
+    deleteMutation.reset();
+    setPendingDelete(target);
+  }
+
+  const linkedItemsCount =
+    pendingDelete?.kind === "segment" ? items.filter((i) => i.segment_id === pendingDelete.segment.id).length : 0;
 
   return (
     <>
       <TripHeader title="Маршрут" subtitle="Таймлайн по дням" />
 
       <div className="flex flex-col gap-6 p-4 md:p-6">
-        <div className="flex flex-wrap justify-end gap-2">
-          <AddSegmentDialog
-            open={segmentDialogOpen}
-            onOpenChange={setSegmentDialogOpen}
-            tripId={tripId}
-            tripStart={trip.start_date}
-            tripEnd={trip.end_date}
-            members={activeMembers}
-            userId={userId}
-            onCreated={invalidateItinerary}
-          />
-          <AddItemDialog
-            open={itemDialogOpen}
-            onOpenChange={setItemDialogOpen}
-            tripId={tripId}
-            segments={segments}
-            userId={userId}
-            onCreated={invalidateItinerary}
-          />
-        </div>
+        {canEdit && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setSegmentForm({ key: ++formKey })}
+              data-testid="add-segment-button"
+            >
+              Добавить сегмент
+            </Button>
+            <Button onClick={() => setItemForm({ key: ++formKey })} data-testid="add-itinerary-item-button">
+              Добавить элемент маршрута
+            </Button>
+          </div>
+        )}
 
-        {days.map((day, index) => {
-          const activeSegments = segments.filter((s) => day >= s.start_date && day <= s.end_date);
-          const dayItems = items.filter((i) => i.starts_at.startsWith(day));
+        <SegmentList
+          segments={segments}
+          memberIdsBySegment={memberIdsBySegment}
+          members={members}
+          canEdit={canEdit}
+          onEdit={(segment) => setSegmentForm({ key: ++formKey, entity: segment })}
+          onDelete={(segment) => openDelete({ kind: "segment", segment })}
+        />
 
-          return (
-            <section key={day} className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold">
-                  День {index + 1} · {formatDate(day)}
-                </h2>
-                {activeSegments.map((segment) => (
-                  <Badge key={segment.id} variant="secondary">
-                    {segment.title}
-                  </Badge>
-                ))}
-              </div>
-
-              {dayItems.length === 0 ? (
-                <p className="pl-1 text-sm text-muted-foreground">Элементов маршрута нет</p>
-              ) : (
-                <div className="flex flex-col divide-y rounded-lg border">
-                  {dayItems.map((item) => (
-                    <ItineraryItemRow key={item.id} item={item} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
+        <ItineraryTimeline
+          tripStart={trip.start_date}
+          tripEnd={trip.end_date}
+          segments={segments}
+          items={items}
+          canEdit={canEdit}
+          onEditItem={(item) => setItemForm({ key: ++formKey, entity: item })}
+          onDeleteItem={(item) => openDelete({ kind: "item", item })}
+        />
       </div>
+
+      {segmentForm && (
+        <SegmentFormDialog
+          key={segmentForm.key}
+          open
+          onOpenChange={(open) => !open && setSegmentForm(null)}
+          tripId={tripId}
+          tripStart={trip.start_date}
+          tripEnd={trip.end_date}
+          members={members}
+          segment={segmentForm.entity}
+          segmentMemberIds={segmentForm.entity ? (memberIdsBySegment.get(segmentForm.entity.id) ?? []) : []}
+          onSaved={invalidate}
+        />
+      )}
+
+      {itemForm && (
+        <ItemFormDialog
+          key={itemForm.key}
+          open
+          onOpenChange={(open) => !open && setItemForm(null)}
+          tripId={tripId}
+          userId={userId}
+          segments={segments}
+          item={itemForm.entity}
+          onSaved={invalidate}
+        />
+      )}
+
+      <ConfirmDeleteDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title={pendingDelete?.kind === "segment" ? "Удалить сегмент?" : "Удалить элемент маршрута?"}
+        description={
+          pendingDelete?.kind === "segment"
+            ? `Сегмент «${pendingDelete.segment.title}» будет удалён. ` +
+              (linkedItemsCount > 0
+                ? `Привязанные к нему элементы маршрута (${linkedItemsCount}) сохранятся, но без сегмента.`
+                : "Привязанных элементов маршрута нет.")
+            : `Элемент «${pendingDelete?.kind === "item" ? pendingDelete.item.title : ""}» будет удалён без возможности восстановления.`
+        }
+        onConfirm={() => pendingDelete && deleteMutation.mutate(pendingDelete)}
+        isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? `Не удалось удалить: ${deleteMutation.error.message}` : undefined}
+      />
     </>
-  );
-}
-
-function ItineraryItemRow({ item }: { item: ItineraryItemRow }) {
-  return (
-    <div className="flex items-center justify-between gap-3 p-3">
-      <div>
-        <p className="text-sm font-medium">{item.title}</p>
-        <p className="text-xs text-muted-foreground">
-          {ITINERARY_TYPE_LABEL[item.type]}
-          {item.place && ` · ${item.place}`}
-        </p>
-      </div>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {formatDateTime(item.starts_at)}
-        {item.ends_at && ` – ${formatDateTime(item.ends_at)}`}
-      </span>
-    </div>
-  );
-}
-
-interface MemberOption {
-  user_id: string;
-  display_name: string;
-}
-
-function AddSegmentDialog({
-  open,
-  onOpenChange,
-  tripId,
-  tripStart,
-  tripEnd,
-  members,
-  userId,
-  onCreated,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  tripId: string;
-  tripStart: string;
-  tripEnd: string;
-  members: MemberOption[];
-  userId: string | null;
-  onCreated: () => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [place, setPlace] = useState("");
-  const [startDate, setStartDate] = useState(tripStart);
-  const [endDate, setEndDate] = useState(tripEnd);
-  const [memberIds, setMemberIds] = useState<string[]>(members.map((m) => m.user_id));
-
-  function toggleMember(id: string) {
-    setMemberIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
-  }
-
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const supabase = createClient();
-      const { data: segment, error } = await supabase
-        .from("segments")
-        .insert({ trip_id: tripId, title, place, start_date: startDate, end_date: endDate, created_by: userId! })
-        .select()
-        .single();
-      if (error) throw error;
-
-      if (memberIds.length > 0) {
-        const { error: membersError } = await supabase
-          .from("segment_members")
-          .insert(memberIds.map((user_id) => ({ segment_id: segment.id, user_id })));
-        if (membersError) throw membersError;
-      }
-    },
-    onSuccess: () => {
-      onCreated();
-      onOpenChange(false);
-      setTitle("");
-      setPlace("");
-      setStartDate(tripStart);
-      setEndDate(tripEnd);
-      setMemberIds(members.map((m) => m.user_id));
-    },
-  });
-
-  const canSave = title.trim() !== "" && place.trim() !== "" && startDate !== "" && endDate !== "" && endDate >= startDate;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button variant="outline" data-testid="add-segment-button" />}>
-        Добавить сегмент
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Новый сегмент</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="segment-title">Название</Label>
-            <Input id="segment-title" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="segment-title" />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="segment-place">Место</Label>
-            <Input id="segment-place" value={place} onChange={(e) => setPlace(e.target.value)} data-testid="segment-place" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="segment-start">Дата начала</Label>
-              <Input
-                id="segment-start"
-                type="date"
-                min={tripStart}
-                max={tripEnd}
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                data-testid="segment-start-date"
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="segment-end">Дата окончания</Label>
-              <Input
-                id="segment-end"
-                type="date"
-                min={tripStart}
-                max={tripEnd}
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                data-testid="segment-end-date"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label>Участники сегмента</Label>
-            <div className="flex flex-col gap-2 rounded-md border p-3">
-              {members.map((m) => (
-                <label key={m.user_id} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={memberIds.includes(m.user_id)} onCheckedChange={() => toggleMember(m.user_id)} />
-                  {m.display_name}
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button disabled={!canSave || mutation.isPending} onClick={() => mutation.mutate()} data-testid="segment-submit">
-            Создать сегмент
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AddItemDialog({
-  open,
-  onOpenChange,
-  tripId,
-  segments,
-  userId,
-  onCreated,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  tripId: string;
-  segments: { id: string; title: string }[];
-  userId: string | null;
-  onCreated: () => void;
-}) {
-  const [type, setType] = useState("other");
-  const [title, setTitle] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
-  const [place, setPlace] = useState("");
-  const [segmentId, setSegmentId] = useState<string>("none");
-
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const supabase = createClient();
-      const { error } = await supabase.from("itinerary_items").insert({
-        trip_id: tripId,
-        segment_id: segmentId === "none" ? null : segmentId,
-        type,
-        title,
-        starts_at: startsAt,
-        ends_at: endsAt || null,
-        place: place || null,
-        created_by: userId!,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      onCreated();
-      onOpenChange(false);
-      setType("other");
-      setTitle("");
-      setStartsAt("");
-      setEndsAt("");
-      setPlace("");
-      setSegmentId("none");
-    },
-  });
-
-  const canSave = title.trim() !== "" && startsAt !== "" && (endsAt === "" || endsAt >= startsAt);
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button data-testid="add-itinerary-item-button" />}>Добавить элемент маршрута</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Новый элемент маршрута</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="item-title">Название</Label>
-            <Input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="item-title" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="item-type">Тип</Label>
-              <Select value={type} onValueChange={(v) => setType(v ?? "other")}>
-                <SelectTrigger id="item-type" data-testid="item-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(ITINERARY_TYPE_LABEL).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="item-segment">Сегмент</Label>
-              <Select value={segmentId} onValueChange={(v) => setSegmentId(v ?? "none")}>
-                <SelectTrigger id="item-segment" data-testid="item-segment">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Без сегмента</SelectItem>
-                  {segments.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="item-starts">Начало</Label>
-              <Input
-                id="item-starts"
-                type="datetime-local"
-                value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
-                data-testid="item-starts-at"
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="item-ends">Окончание (необязательно)</Label>
-              <Input
-                id="item-ends"
-                type="datetime-local"
-                value={endsAt}
-                onChange={(e) => setEndsAt(e.target.value)}
-                data-testid="item-ends-at"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="item-place">Место</Label>
-            <Input id="item-place" value={place} onChange={(e) => setPlace(e.target.value)} data-testid="item-place" />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button disabled={!canSave || mutation.isPending} onClick={() => mutation.mutate()} data-testid="item-submit">
-            Добавить
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

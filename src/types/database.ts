@@ -519,6 +519,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assert_segment_members_valid: {
+        Args: { p_member_ids: string[]; p_segment_id: string; p_trip_id: string }
+        Returns: undefined
+      }
       change_member_role: {
         Args: { p_role: string; p_trip_id: string; p_user_id: string }
         Returns: undefined
@@ -532,6 +536,17 @@ export type Database = {
           p_payer_id: string
           p_shares: Json
           p_split_type: string
+          p_title: string
+          p_trip_id: string
+        }
+        Returns: string
+      }
+      create_segment: {
+        Args: {
+          p_end_date: string
+          p_member_ids: string[]
+          p_place: string
+          p_start_date: string
           p_title: string
           p_trip_id: string
         }
@@ -581,6 +596,17 @@ export type Database = {
           p_shares: Json
           p_split_type: string
           p_title: string
+        }
+        Returns: undefined
+      }
+      update_segment: {
+        Args: {
+          p_end_date: string
+          p_member_ids: string[]
+          p_place: string
+          p_start_date: string
+          p_title: string
+          p_segment_id: string
         }
         Returns: undefined
       }

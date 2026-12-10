@@ -28,7 +28,7 @@ export function TripOverview({ tripId }: { tripId: string }) {
   const userId = useCurrentUserId();
   const { members, balances } = useTripBalances(tripId);
 
-  const { data: trip } = useQuery({
+  const { data: trip, isError: tripError } = useQuery({
     queryKey: queryKeys.trip.detail(tripId),
     queryFn: () => getTrip(supabase, tripId),
   });
@@ -43,6 +43,14 @@ export function TripOverview({ tripId }: { tripId: string }) {
     queryFn: () => getItineraryItems(supabase, tripId),
   });
 
+  // RLS не отдаёт поездку постороннему — .single() падает, показываем понятное сообщение.
+  if (tripError) {
+    return (
+      <p className="p-4 text-sm text-muted-foreground md:p-6" data-testid="trip-not-found">
+        Поездка не найдена или у вас нет к ней доступа.
+      </p>
+    );
+  }
   if (!trip) return null;
 
   const totalExpensesMinor = (expenses ?? []).reduce((sum, e) => sum + e.amount_base_minor, 0);
