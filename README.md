@@ -23,6 +23,7 @@
 - Docker Desktop — для локального Supabase
 - Supabase CLI запускается через `npx supabase` (CI закрепляет версию 3.6.0)
 - Для E2E — браузеры Playwright (`npx playwright install chromium`)
+- ОС: Windows 10+, macOS или Linux
 
 ## Запуск локально
 
@@ -36,7 +37,7 @@ cp .env.example .env.local    # вписать API URL и anon key из выво
 npm run dev                   # http://localhost:3000
 ```
 
-Демо-пользователи и демо-поездка создаются из `supabase/seed.sql` (раздел 14 ТЗ). Остановить Supabase: `npx supabase stop`.
+Демо-пользователи и демо-поездка создаются из `supabase/seed.sql` (раздел 14 ТЗ); `npx supabase db reset` загружает их заново, логины тестовых пользователей — в самом `seed.sql`. Остановить Supabase: `npx supabase stop`.
 
 ## Проверки
 
@@ -68,6 +69,10 @@ CI (GitHub Actions, `.github/workflows/ci.yml`) на каждый push и PR в�
 | [`docs/team/zadanie-15-reestr-trassirovka.xlsx`](./docs/team/zadanie-15-reestr-trassirovka.xlsx) | Реестр артефактов, трассировка, итоговый бэклог, дорожная карта, журналы CR/RES/RISK/ISSUE |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Ветки, коммиты, PR и проверка изменений |
 | [`CLAUDE.md`](./CLAUDE.md) | Правила кода, денег и базы данных |
+
+## Стек
+
+Next.js (App Router) + TypeScript strict · Tailwind CSS + shadcn/ui · TanStack Query · react-hook-form + Zod · Supabase (Postgres, Auth, RLS, Realtime, Storage) через `@supabase/ssr` · Vitest · pgTAP · Playwright · Vercel · GitHub Actions.
 
 ## Структура
 
