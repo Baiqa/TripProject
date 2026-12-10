@@ -31,5 +31,63 @@ jobs:
       - name: Build
         run: npm run build
 
-  # TODO (Этап 1+): добавить джобу с pgTAP (`supabase test db`) после первой
-  # миграции и джобу Playwright (`npm run test:e2e`) после первых E2E-сценариев.
+  # pgTAP: RLS-политики, RPC и инварианты (раздел 10.1 ТЗ).
+  # Для тестов БД нужен только Postgres — `supabase db start` не поднимает остальные сервисы.
+  db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Postgres with migrations
+        run: supabase db start
+
+      - name: pgTAP tests
+        run: supabase test db
+
+  # Playwright против локального Supabase (сценарии 10.2 ТЗ).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        # Studio, логи и прочее для тестов не нужны — так старт быстрее.
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      - name: Export Supabase env for the app and tests
+        # Только локальные ключи из `supabase start`; service_role не экспортируем.
+        run: |
+          supabase status -o json > /tmp/supabase-status.json
+          echo "NEXT_PUBLIC_SUPABASE_URL=$(jq -r '.API_URL' /tmp/supabase-status.json)" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(jq -r '.ANON_KEY' /tmp/supabase-status.json)" >> "$GITHUB_ENV"
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
