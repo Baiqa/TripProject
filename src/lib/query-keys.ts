@@ -26,6 +26,7 @@ export const queryKeys = {
   },
   segments: {
     list: (tripId: string) => ["trips", tripId, "segments"] as const,
+    members: (tripId: string) => ["trips", tripId, "segments", "members"] as const,
   },
   itinerary: {
     list: (tripId: string) => ["trips", tripId, "itinerary"] as const,
