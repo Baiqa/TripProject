@@ -59,11 +59,11 @@ function TripCard({ trip }: { trip: UserTripSummary }) {
 
 export default function TripsPage() {
   const userId = useCurrentUserId();
-  const supabase = createClient();
 
   const { data: trips, isLoading } = useQuery({
     queryKey: queryKeys.trips.list(userId ?? ""),
-    queryFn: () => getUserTripSummaries(supabase, userId!),
+    // Create the client lazily (browser only) so build-time prerender works without env vars.
+    queryFn: () => getUserTripSummaries(createClient(), userId!),
     enabled: userId !== null,
   });
 
