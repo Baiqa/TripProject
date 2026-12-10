@@ -96,7 +96,11 @@ export function BalancesList({ tripId }: { tripId: string }) {
               const balance = balances[member.user_id] ?? 0;
               const positive = balance >= 0;
               return (
-                <div key={member.user_id} className="flex items-center justify-between gap-3 p-3">
+                <div
+                  key={member.user_id}
+                  className="flex items-center justify-between gap-3 p-3"
+                  data-testid={`balance-row-${member.user_id}`}
+                >
                   <div className="flex items-center gap-2">
                     <Avatar className="size-7">
                       <AvatarFallback className="text-xs">{member.display_name.slice(0, 2)}</AvatarFallback>
@@ -106,7 +110,10 @@ export function BalancesList({ tripId }: { tripId: string }) {
                       <span className="text-xs text-muted-foreground">(вы)</span>
                     )}
                   </div>
-                  <span className={`text-sm font-medium ${positive ? "text-emerald-600" : "text-destructive"}`}>
+                  <span
+                    className={`text-sm font-medium ${positive ? "text-emerald-600" : "text-destructive"}`}
+                    data-testid="balance-amount"
+                  >
                     {positive ? "+" : ""}
                     {formatMoney(balance, baseCurrency)}
                   </span>
@@ -123,7 +130,9 @@ export function BalancesList({ tripId }: { tripId: string }) {
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium text-muted-foreground">Рекомендованные переводы</h2>
           {recommended.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Все расчёты сведены — переводов не требуется</p>
+            <p className="text-sm text-muted-foreground" data-testid="no-transfers-needed">
+              Все расчёты сведены — переводов не требуется
+            </p>
           ) : (
             <div className="flex flex-col divide-y rounded-lg border">
               {recommended.map((t, i) => (

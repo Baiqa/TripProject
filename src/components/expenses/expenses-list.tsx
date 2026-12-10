@@ -19,6 +19,7 @@ import { getTrip, getTripExpenses, getTripMembers } from "@/lib/supabase/trip-da
 import { queryKeys } from "@/lib/query-keys";
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/format-date";
+import { useCurrentUserId } from "@/hooks/use-current-user";
 
 const CATEGORY_LABEL: Record<string, string> = {
   accommodation: "Проживание",
@@ -31,6 +32,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 export function ExpensesList({ tripId }: { tripId: string }) {
   const supabase = createClient();
+  const currentUserId = useCurrentUserId();
   const [category, setCategory] = useState("all");
   const [payer, setPayer] = useState("all");
 
@@ -48,6 +50,9 @@ export function ExpensesList({ tripId }: { tripId: string }) {
   });
 
   const memberById = useMemo(() => new Map((members ?? []).map((m) => [m.user_id, m])), [members]);
+  // Раздел 3 ТЗ: наблюдатель не добавляет расходы (RPC create_expense тоже отказывает).
+  const myRole = currentUserId ? memberById.get(currentUserId)?.role : undefined;
+  const canAddExpense = myRole === "organizer" || myRole === "member";
   const payerIds = useMemo(() => [...new Set((expenses ?? []).map((e) => e.payer_id))], [expenses]);
 
   const filtered = (expenses ?? []).filter(
@@ -98,13 +103,15 @@ export function ExpensesList({ tripId }: { tripId: string }) {
             </Select>
           </div>
 
-          <Link
-            href={`/trips/${tripId}/expenses/new`}
-            className={buttonVariants({})}
-            data-testid="new-expense-button"
-          >
-            Добавить расход
-          </Link>
+          {canAddExpense && (
+            <Link
+              href={`/trips/${tripId}/expenses/new`}
+              className={buttonVariants({})}
+              data-testid="new-expense-button"
+            >
+              Добавить расход
+            </Link>
+          )}
         </div>
 
         <div className="flex flex-col divide-y rounded-lg border">
