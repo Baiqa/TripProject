@@ -19,11 +19,14 @@ export function useCurrentUserId(): string | null {
 /** display_name/avatar_url текущего пользователя — для app-header и профиля. */
 export function useCurrentUserProfile() {
   const userId = useCurrentUserId();
-  const supabase = createClient();
 
   const { data } = useQuery({
     queryKey: queryKeys.currentUser.profile(userId ?? ""),
     queryFn: async () => {
+      // Client is created inside queryFn, not during render: client pages are
+      // also prerendered on the server at build time, where Supabase env vars
+      // may be absent (CI). queryFn/effects only run in the browser.
+      const supabase = createClient();
       const { data, error } = await supabase
         .from("profiles")
         .select("display_name, avatar_url")
