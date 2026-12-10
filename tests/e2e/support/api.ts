@@ -97,11 +97,12 @@ export async function addMember(
   if (joinError) throw joinError;
 
   if (role !== "member") {
-    const { error: roleError } = await organizer.client
-      .from("trip_members")
-      .update({ role })
-      .eq("trip_id", trip.id)
-      .eq("user_id", user.id);
+    // MEM-05: роль меняется только через RPC — прямой UPDATE trip_members закрыт.
+    const { error: roleError } = await organizer.client.rpc("change_member_role", {
+      p_trip_id: trip.id,
+      p_user_id: user.id,
+      p_role: role,
+    });
     if (roleError) throw roleError;
   }
 }
