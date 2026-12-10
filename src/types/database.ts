@@ -519,6 +519,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      change_member_role: {
+        Args: { p_role: string; p_trip_id: string; p_user_id: string }
+        Returns: undefined
+      }
       create_expense: {
         Args: {
           p_amount_minor: number
@@ -556,6 +560,15 @@ export type Database = {
       }
       is_trip_member: { Args: { _trip_id: string }; Returns: boolean }
       join_trip_via_invite: { Args: { p_token: string }; Returns: string }
+      leave_trip: { Args: { p_trip_id: string }; Returns: undefined }
+      member_balance: {
+        Args: { _trip_id: string; _user_id: string }
+        Returns: number
+      }
+      remove_member: {
+        Args: { p_trip_id: string; p_user_id: string }
+        Returns: undefined
+      }
       trip_role: { Args: { _trip_id: string }; Returns: string }
       update_expense: {
         Args: {
