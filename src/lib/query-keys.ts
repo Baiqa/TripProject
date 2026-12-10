@@ -7,6 +7,8 @@
  */
 export const queryKeys = {
   trips: {
+    // Префикс всех списков поездок (любого пользователя) — для инвалидации.
+    lists: () => ["trips", "list"] as const,
     list: (userId: string) => ["trips", "list", userId] as const,
   },
   trip: {

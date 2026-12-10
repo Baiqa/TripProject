@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 -- Фикстуры: четыре пользователя auth.users -> триггер handle_new_user создаёт profiles.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -90,9 +90,15 @@ select is(
   'наблюдатель не может изменить поездку (RLS молча не даёт строк на update)'
 );
 
-update public.trip_members set role = 'organizer'
-  where trip_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-    and user_id = '33333333-3333-3333-3333-333333333333';
+-- После миграции member_management прямой UPDATE trip_members закрыт
+-- для всех клиентов (роль меняется только через RPC change_member_role).
+select throws_like(
+  $$ update public.trip_members set role = 'organizer'
+     where trip_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+       and user_id = '33333333-3333-3333-3333-333333333333' $$,
+  '%permission denied%',
+  'прямой update trip_members запрещён (MEM-05: только через RPC)'
+);
 
 select is(
   (select role from public.trip_members

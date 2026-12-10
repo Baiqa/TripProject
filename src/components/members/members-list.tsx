@@ -15,12 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Table,
   TableBody,
   TableCell,
@@ -30,38 +24,19 @@ import {
 } from "@/components/ui/table";
 import { TripHeader } from "@/components/trips/trip-header";
 import { createClient } from "@/lib/supabase/client";
-import { getTrip, type TripMemberWithProfile } from "@/lib/supabase/trip-data";
+import { getTrip } from "@/lib/supabase/trip-data";
 import { queryKeys } from "@/lib/query-keys";
 import { formatMoney } from "@/lib/money";
 import { useCurrentUserId } from "@/hooks/use-current-user";
 import { useTripBalances } from "@/hooks/use-trip-balances";
-import { MoreVertical } from "lucide-react";
+import { LeaveTripButton } from "@/components/members/leave-trip-button";
+import { MemberActions } from "@/components/members/member-actions";
 
 const ROLE_LABEL: Record<string, string> = {
   organizer: "Организатор",
   member: "Участник",
   observer: "Наблюдатель",
 };
-
-// MEM-05/08 (смена роли, передача организатора) — вне рамок этого спринта,
-// кнопки оставлены декорацией.
-function MemberActions({ member }: { member: TripMemberWithProfile }) {
-  if (member.role === "organizer") return null;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label="Действия с участником" />}
-      >
-        <MoreVertical className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem>Сделать наблюдателем</DropdownMenuItem>
-        <DropdownMenuItem variant="destructive">Исключить из поездки</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 export function MembersList({ tripId }: { tripId: string }) {
   const supabase = createClient();
@@ -72,6 +47,9 @@ export function MembersList({ tripId }: { tripId: string }) {
     queryFn: () => getTrip(supabase, tripId),
   });
   const baseCurrency = trip?.base_currency ?? "KZT";
+  const me = members.find((m) => m.user_id === userId && m.status === "active");
+  const isOrganizer = me?.role === "organizer";
+  const myBalance = userId ? (balances[userId] ?? 0) : 0;
 
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
@@ -94,10 +72,11 @@ export function MembersList({ tripId }: { tripId: string }) {
 
   return (
     <>
-      <TripHeader title="Участники" subtitle={`${members.length} человек`} />
+      <TripHeader title="Участники" subtitle={`${members.filter((m) => m.status === "active").length} человек`} />
 
       <div className="flex flex-col gap-4 p-4 md:p-6">
-        <div className="flex justify-end">
+        {/* MEM-01: приглашения создаёт только организатор (RLS всё равно не даст другим) */}
+        <div className={isOrganizer ? "flex justify-end" : "hidden"}>
           <Button
             disabled={createInviteMutation.isPending}
             onClick={() => createInviteMutation.mutate()}
@@ -151,7 +130,7 @@ export function MembersList({ tripId }: { tripId: string }) {
                   {balance >= 0 ? "+" : ""}
                   {formatMoney(balance, baseCurrency)}
                 </span>
-                <MemberActions member={member} />
+                {isOrganizer && <MemberActions tripId={tripId} member={member} balanceMinor={balance} />}
               </div>
             );
           })}
@@ -195,7 +174,7 @@ export function MembersList({ tripId }: { tripId: string }) {
                       {member.status === "active" ? "Активен" : "Покинул"}
                     </TableCell>
                     <TableCell>
-                      <MemberActions member={member} />
+                      {isOrganizer && <MemberActions tripId={tripId} member={member} balanceMinor={balance} />}
                     </TableCell>
                   </TableRow>
                 );
@@ -207,6 +186,8 @@ export function MembersList({ tripId }: { tripId: string }) {
         <p className="text-xs text-muted-foreground">
           Выход и исключение возможны только при нулевом балансе (BR-09).
         </p>
+
+        {me && !isOrganizer && <LeaveTripButton tripId={tripId} balanceMinor={myBalance} />}
       </div>
     </>
   );
