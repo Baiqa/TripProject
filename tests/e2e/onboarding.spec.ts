@@ -40,8 +40,8 @@ test("10.2-1 (AUTH-01, TRIP-01, MEM-01, MEM-02): organizer invites a guest who r
   await invite.join(tripId);
 
   await members.goto(tripId);
-  // Страница участников рендерит мобильный список и таблицу — берём видимый вариант.
-  await expect(organizerPage.getByText("Дана", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  // На десктопе участники показаны таблицей: строка нового участника видна организатору.
+  await expect(organizerPage.getByRole("row", { name: /Дана/ })).toBeVisible();
 
   await organizerContext.close();
   await guestContext.close();

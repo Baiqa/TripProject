@@ -23,14 +23,14 @@ export function SegmentList({
 }) {
   if (segments.length === 0) return null;
 
-  const nameById = new Map(members.map((m) => [m.user_id, m.display_name]));
-
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold">Сегменты</h2>
       <div className="flex flex-col divide-y rounded-lg border">
         {segments.map((segment) => {
-          const names = (memberIdsBySegment.get(segment.id) ?? []).map((id) => nameById.get(id) ?? "—");
+          // Порядок как в списке участников поездки (по дате вступления), а не случайный порядок из БД.
+          const segmentMemberIds = new Set(memberIdsBySegment.get(segment.id) ?? []);
+          const names = members.filter((m) => segmentMemberIds.has(m.user_id)).map((m) => m.display_name);
           return (
             <div key={segment.id} className="flex items-center justify-between gap-3 p-3" data-testid="segment-row">
               <div className="min-w-0">
