@@ -50,7 +50,9 @@ jobs:
 
   # Playwright против локального Supabase (сценарии 10.2 ТЗ).
   e2e:
-    runs-on: ubuntu-latest
+    # ubuntu-latest уже 26.04: `playwright install --with-deps` не находит там
+    # шрифтовые пакеты. 24.04 — последняя версия из списка поддерживаемых Playwright.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -75,8 +77,11 @@ jobs:
         # Только локальные ключи из `supabase start`; service_role не экспортируем.
         run: |
           supabase status -o json > /tmp/supabase-status.json
-          echo "NEXT_PUBLIC_SUPABASE_URL=$(jq -r '.API_URL' /tmp/supabase-status.json)" >> "$GITHUB_ENV"
-          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(jq -r '.ANON_KEY' /tmp/supabase-status.json)" >> "$GITHUB_ENV"
+          url=$(jq -r '.API_URL // empty' /tmp/supabase-status.json)
+          key=$(jq -r '.ANON_KEY // .PUBLISHABLE_KEY // empty' /tmp/supabase-status.json)
+          if [ -z "$url" ] || [ -z "$key" ]; then echo "Supabase status has no API_URL/ANON_KEY"; exit 1; fi
+          echo "NEXT_PUBLIC_SUPABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$key" >> "$GITHUB_ENV"
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
