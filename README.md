@@ -1,86 +1,78 @@
 # TripProject
 
-Веб-приложение для совместного планирования сложных групповых путешествий и разделения бюджета. Курсовой проект (см. `docs/tz.md`).
+Веб-приложение для совместного планирования групповых поездок и разделения бюджета. Маршрут состоит из сегментов с разным составом участников; расходы делятся между участниками, балансы и минимальный список переводов считаются автоматически. Курсовой проект (Университет Туран, защита — январь 2027), полное ТЗ — [`docs/tz.md`](./docs/tz.md).
 
-Статус на 10.12.2026: сквозной MVP — регистрация, поездки, сегменты и маршрут, расходы (поровну / точными суммами), балансы и минимальные переводы, приглашения и управление участниками. Итог семестра и комплект передачи — `docs/team/zadanie-15-*` (задание 15 УиККРПО).
+**Версия:** `v1.0.0` (итоговый срез 18.12.2026) · **Прототип:** https://tripproject-eta.vercel.app
 
-## Назначение продукта
+## Что работает в v1.0.0
 
-Группа из 2–20 человек планирует поездку, где состав участников меняется по сегментам маршрута. Расход по умолчанию делится между участниками сегмента, приложение считает баланс каждого и предлагает минимальный набор переводов, после которого все в расчёте (BR-05, BR-06).
+| Область | Требования ТЗ |
+|---|---|
+| Регистрация, вход, восстановление пароля, профиль, защита маршрутов | AUTH-01…05 |
+| Поездки: создание, список (предстоящие / текущие / прошедшие), настройки, удаление, обзор | TRIP-01…05 |
+| Приглашение по ссылке, роли, исключение, выход только при нулевом балансе | MEM-01…07, BR-09 |
+| Сегменты с разным составом и таймлайн маршрута, элементы маршрута | SEG-01…05, ITEM-01…02 |
+| Расходы поровну и точными суммами (атомарно через RPC `create_expense` / `update_expense`) | EXP-03, EXP-04, EXP-06, EXP-07 |
+| Балансы, рекомендуемые переводы, отметка и отмена перевода | BAL-01…05 |
+
+**Пока нет** (передано в Этап 2, см. `docs/team/zadanie-15-reestr-trassirovka.xlsx`, лист «Итоговый бэклог»): привязка расхода к сегменту (EXP-01/02/05), передача роли организатора (MEM-08), мультивалютность и другие требования S/C.
 
 ## Требования к среде
 
-- Node.js 20+ (CI использует 24), npm.
-- Docker Desktop — для локального Supabase (`npx supabase start`).
-- Для E2E: `npx playwright install chromium`.
-- ОС: Windows 10+, macOS или Linux.
+- Node.js 20+ (CI использует 24), npm
+- Docker Desktop — для локального Supabase
+- Supabase CLI запускается через `npx supabase` (CI закрепляет версию 3.6.0)
+- Для E2E — браузеры Playwright (`npx playwright install chromium`)
+- ОС: Windows 10+, macOS или Linux
+
+## Запуск локально
+
+```bash
+npm ci
+
+# в отдельном терминале, при запущенном Docker
+npx supabase start            # поднимет Postgres, Auth и применит миграции + seed.sql
+cp .env.example .env.local    # вписать API URL и anon key из вывода supabase start
+
+npm run dev                   # http://localhost:3000
+```
+
+Демо-пользователи и демо-поездка создаются из `supabase/seed.sql` (раздел 14 ТЗ); `npx supabase db reset` загружает их заново, логины тестовых пользователей — в самом `seed.sql`. Остановить Supabase: `npx supabase stop`.
+
+## Проверки
+
+```bash
+npm run typecheck && npm run lint && npm run test   # типы, линтер, Vitest
+npx vitest run --coverage                           # покрытие src/lib/money (порог 90%)
+npx supabase db reset && npx supabase test db       # миграции + pgTAP (RLS, RPC)
+npm run test:e2e                                    # Playwright: сам собирает и запускает приложение, нужен запущенный Supabase
+```
+
+CI (GitHub Actions, `.github/workflows/ci.yml`) на каждый push и PR выполняет lint, typecheck, Vitest, build, pgTAP и E2E.
 
 ## Доступы
 
-Пароли, токены и ключи в репозитории не хранятся. Для локального запуска ключи выдаёт сам `npx supabase start`. Доступ к облачному проекту Supabase, Vercel и настройкам GitHub-репозитория выдаёт владелец репозитория (Байгабатов М.) по запросу: приглашением в соответствующую организацию, не пересылкой ключей. Ключ `service_role` никогда не попадает в клиентский код и в `NEXT_PUBLIC_*`.
+Пароли, ключи и личные данные в репозиторий не входят (`.env*` в `.gitignore`). Доступ к облачному проекту Supabase и проекту Vercel выдаёт Байгабатов М. приглашением в организацию; ключи берутся в панели Supabase (Project Settings → API) и вписываются в `.env.local` по образцу `.env.example`. Ключ `service_role` никогда не попадает в `NEXT_PUBLIC_*`.
 
-## Демо-данные
+## Деплой
 
-`npx supabase db reset` загружает `supabase/seed.sql`: тестовых пользователей и демо-поездку из раздела 14 ТЗ. Логины тестовых пользователей — в `supabase/seed.sql`.
-
-## Стек
-
-Next.js (App Router) + TypeScript strict · Tailwind CSS + shadcn/ui · TanStack Query · react-hook-form + Zod · Supabase (Postgres, Auth, RLS, Realtime, Storage) через `@supabase/ssr` · Vitest · pgTAP · Playwright · Vercel · GitHub Actions.
-
-Полный контекст, бизнес-правила и структура — в [`CLAUDE.md`](./CLAUDE.md) и [`docs/tz.md`](./docs/tz.md).
-
-Правила работы с ветками, коммитами и PR — в [`CONTRIBUTING.md`](./CONTRIBUTING.md). Матрица компетенций команды и распределение функций (задание 4) — в [`docs/team/zadanie-4-otchet.docx`](./docs/team/zadanie-4-otchet.docx).
+Прототип развёрнут на Vercel из ветки `main`. Переменные окружения проекта Vercel — те же, что в `.env.example`, со значениями облачного Supabase. В Supabase → Authentication → URL Configuration должны быть указаны Site URL и Redirect URL прод-домена.
 
 ## Документация
 
 | Документ | Что внутри |
 |---|---|
-| [`docs/tz.md`](./docs/tz.md) | Полное техническое задание: требования (`EXP-04`, `BR-02` и т.д.), бизнес-правила, разделы 1–14 |
-| [`docs/er-diagram.md`](./docs/er-diagram.md) | ER-диаграмма базы данных (раздел 8 ТЗ) — таблицы, связи, инварианты (`BR-04`, `BR-08`, `BR-11`) |
-| [`docs/mockups.md`](./docs/mockups.md) | Макеты всех экранов (раздел 9 и 13.5 ТЗ) — рабочие страницы Next.js на мок-данных, скриншоты 360px и 1280px для каждого маршрута |
+| [`docs/tz.md`](./docs/tz.md) | Техническое задание: требования, бизнес-правила, этапы |
+| [`docs/er-diagram.md`](./docs/er-diagram.md) | ER-диаграмма базы данных |
+| [`docs/mockups.md`](./docs/mockups.md) | Макеты экранов, скриншоты 360 px и 1280 px |
+| [`docs/team/`](./docs/team/) | Отчёты по дисциплине УиККРПО (задания 4–15): устав, бэклог, планы, контракт, контроль ресурсов и затрат |
+| [`docs/team/zadanie-15-reestr-trassirovka.xlsx`](./docs/team/zadanie-15-reestr-trassirovka.xlsx) | Реестр артефактов, трассировка, итоговый бэклог, дорожная карта, журналы CR/RES/RISK/ISSUE |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Ветки, коммиты, PR и проверка изменений |
+| [`CLAUDE.md`](./CLAUDE.md) | Правила кода, денег и базы данных |
 
-## Запуск локально
+## Стек
 
-Требуется: Node.js 20+, Docker Desktop (для локального Supabase).
-
-```bash
-npm install
-
-# в отдельном терминале — локальный Supabase (нужен запущенный Docker)
-npx supabase start
-# выведет API_URL, ANON_KEY, SERVICE_ROLE_KEY — скопируйте их в .env.local (см. .env.example)
-
-cp .env.example .env.local   # и заполните значениями из вывода supabase start
-
-npm run dev                  # http://localhost:3000
-```
-
-Остановить локальный Supabase: `npx supabase stop`.
-
-## Команды
-
-```bash
-npm run dev             # dev-сервер
-npm run build
-npm run lint
-npm run typecheck       # tsc --noEmit
-npm run test            # Vitest
-npm run test:e2e        # Playwright
-npm run db:types        # supabase gen types typescript --local > src/types/database.ts
-
-npx supabase start      # локальный Supabase (нужен запущенный Docker)
-npx supabase db reset   # пересоздать локальную БД из миграций + seed.sql
-npx supabase migration new <name>
-npx supabase test db    # pgTAP-тесты из supabase/tests
-```
-
-## Деплой (Vercel)
-
-Автоматического деплоя из этого окружения нет — проект нужно подключить вручную:
-
-1. Зайти на [vercel.com](https://vercel.com), импортировать репозиторий.
-2. Указать переменные окружения из `.env.example` (значения — из вашего Supabase-проекта, не из локального `supabase start`).
-3. Deploy. Framework Preset определится автоматически (Next.js).
+Next.js (App Router) + TypeScript strict · Tailwind CSS + shadcn/ui · TanStack Query · react-hook-form + Zod · Supabase (Postgres, Auth, RLS, Realtime, Storage) через `@supabase/ssr` · Vitest · pgTAP · Playwright · Vercel · GitHub Actions.
 
 ## Структура
 
