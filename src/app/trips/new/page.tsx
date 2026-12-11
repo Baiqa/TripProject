@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft } from "lucide-react";
 import { AppHeader } from "@/components/nav/app-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,15 +80,27 @@ export default function NewTripPage() {
   return (
     <>
       <AppHeader />
-      <div className="mx-auto flex max-w-lg flex-col gap-6 p-4 md:p-6">
-        <h1 className="text-2xl font-semibold">Новая поездка</h1>
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 md:px-8 md:py-10">
+        <div>
+          <Link
+            href="/trips"
+            className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronLeft className="size-4" />
+            Мои поездки
+          </Link>
+          <h1 className="text-2xl font-bold md:text-3xl">Новая поездка</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Укажите даты и валюту — участников можно будет пригласить сразу после создания.
+          </p>
+        </div>
 
         <form onSubmit={handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Основные параметры</CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-col gap-5">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="title">Название</Label>
                 <Input id="title" maxLength={100} data-testid="trip-title" {...register("title")} />
@@ -105,7 +118,7 @@ export default function NewTripPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="startDate">Дата начала</Label>
                   <Input id="startDate" type="date" data-testid="trip-start-date" {...register("startDate")} />
@@ -125,7 +138,7 @@ export default function NewTripPage() {
                   name="baseCurrency"
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={(value) => field.onChange(value ?? "KZT")}>
-                      <SelectTrigger id="currency" data-testid="trip-currency">
+                      <SelectTrigger id="currency" className="w-full" data-testid="trip-currency">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -139,17 +152,17 @@ export default function NewTripPage() {
                   )}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Нельзя изменить после добавления первого расхода (BR-08)
+                  В ней считаются все расходы и балансы. После первого расхода изменить нельзя.
                 </p>
               </div>
 
               {mutation.isError && (
-                <p className="text-sm text-destructive" data-testid="trip-submit-error">
+                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="trip-submit-error">
                   Не удалось создать поездку. Проверьте данные и попробуйте снова.
                 </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
                 <Link href="/trips" className={buttonVariants({ variant: "outline" })}>
                   Отмена
                 </Link>

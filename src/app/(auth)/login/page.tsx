@@ -51,7 +51,7 @@ function LoginForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Вход в TripProject</CardTitle>
+        <CardTitle className="text-xl">Вход в TripProject</CardTitle>
         <CardDescription>Планируйте поездки и делите расходы вместе</CardDescription>
       </CardHeader>
       <CardContent>
@@ -92,11 +92,11 @@ function LoginForm() {
             )}
           </div>
           {formError && (
-            <p className="text-sm text-destructive" data-testid="login-form-error">
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="login-form-error">
               {formError}
             </p>
           )}
-          <Button className="w-full" type="submit" disabled={isSubmitting} data-testid="login-submit">
+          <Button size="lg" className="w-full" type="submit" disabled={isSubmitting} data-testid="login-submit">
             Войти
           </Button>
         </form>

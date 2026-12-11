@@ -3,10 +3,13 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, CircleCheck } from "lucide-react";
+import { EmptyState } from "@/components/common/empty-state";
+import { MemberAvatar } from "@/components/common/member-avatar";
+import { SignedAmount } from "@/components/common/signed-amount";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TripHeader } from "@/components/trips/trip-header";
+import { SectionTitle, TripHeader, TripPageBody } from "@/components/trips/trip-header";
 import { MarkTransferDialog } from "@/components/balances/mark-transfer-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { getTrip } from "@/lib/supabase/trip-data";
@@ -47,41 +50,67 @@ export function BalancesList({ tripId }: { tripId: string }) {
     },
   });
 
+  const totalIOwe = iOwe.reduce((sum, t) => sum + t.amountMinor, 0);
+  const totalOwedToMe = owedToMe.reduce((sum, t) => sum + t.amountMinor, 0);
+  const nameOf = (id: string) => memberById.get(id)?.display_name ?? "—";
+
   return (
     <>
-      <TripHeader title="Балансы" />
+      <TripHeader title="Балансы" subtitle="Кто сколько потратил и как рассчитаться" />
 
-      <div className="flex flex-col gap-6 p-4 md:p-6">
+      <TripPageBody>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium text-muted-foreground">Вы должны</CardTitle>
+          <Card size="sm">
+            <CardHeader className="flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+                <ArrowUpRight className="size-5" aria-hidden />
+              </span>
+              <div>
+                <CardTitle className="text-sm font-medium text-muted-foreground">Вы должны</CardTitle>
+                <p className="font-heading text-xl font-bold tabular-nums">{formatMoney(totalIOwe, baseCurrency)}</p>
+              </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               {iOwe.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Никому не должны</p>
               ) : (
                 iOwe.map((t, i) => (
-                  <div key={i} className="flex justify-between text-sm">
-                    <span>{memberById.get(t.toUserId)?.display_name ?? "—"}</span>
-                    <span className="font-medium text-destructive">{formatMoney(t.amountMinor, baseCurrency)}</span>
+                  <div key={i} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <MemberAvatar name={nameOf(t.toUserId)} seed={t.toUserId} size="xs" />
+                      <span className="truncate">{nameOf(t.toUserId)}</span>
+                    </span>
+                    <span className="font-medium text-destructive tabular-nums">
+                      {formatMoney(t.amountMinor, baseCurrency)}
+                    </span>
                   </div>
                 ))
               )}
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium text-muted-foreground">Вам должны</CardTitle>
+          <Card size="sm">
+            <CardHeader className="flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-lg bg-success/15 text-success">
+                <ArrowDownLeft className="size-5" aria-hidden />
+              </span>
+              <div>
+                <CardTitle className="text-sm font-medium text-muted-foreground">Вам должны</CardTitle>
+                <p className="font-heading text-xl font-bold tabular-nums">{formatMoney(totalOwedToMe, baseCurrency)}</p>
+              </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               {owedToMe.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Вам никто не должен</p>
               ) : (
                 owedToMe.map((t, i) => (
-                  <div key={i} className="flex justify-between text-sm">
-                    <span>{memberById.get(t.fromUserId)?.display_name ?? "—"}</span>
-                    <span className="font-medium text-emerald-600">{formatMoney(t.amountMinor, baseCurrency)}</span>
+                  <div key={i} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <MemberAvatar name={nameOf(t.fromUserId)} seed={t.fromUserId} size="xs" />
+                      <span className="truncate">{nameOf(t.fromUserId)}</span>
+                    </span>
+                    <span className="font-medium text-success tabular-nums">
+                      {formatMoney(t.amountMinor, baseCurrency)}
+                    </span>
                   </div>
                 ))
               )}
@@ -90,64 +119,65 @@ export function BalancesList({ tripId }: { tripId: string }) {
         </div>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-muted-foreground">Балансы участников</h2>
-          <div className="flex flex-col divide-y rounded-lg border">
+          <SectionTitle>Балансы участников</SectionTitle>
+          <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
             {members.map((member) => {
               const balance = balances[member.user_id] ?? 0;
-              const positive = balance >= 0;
               return (
                 <div
                   key={member.user_id}
-                  className="flex items-center justify-between gap-3 p-3"
+                  className="flex items-center justify-between gap-3 px-4 py-3"
                   data-testid={`balance-row-${member.user_id}`}
                 >
-                  <div className="flex items-center gap-2">
-                    <Avatar className="size-7">
-                      <AvatarFallback className="text-xs">{member.display_name.slice(0, 2)}</AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm">{member.display_name}</span>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MemberAvatar name={member.display_name} seed={member.user_id} size="sm" />
+                    <span className="truncate text-sm font-medium">{member.display_name}</span>
                     {member.user_id === currentUserId && (
-                      <span className="text-xs text-muted-foreground">(вы)</span>
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">вы</span>
                     )}
                   </div>
-                  <span
-                    className={`text-sm font-medium ${positive ? "text-emerald-600" : "text-destructive"}`}
+                  <SignedAmount
+                    amountMinor={balance}
+                    currency={baseCurrency}
+                    className="shrink-0 text-sm"
                     data-testid="balance-amount"
-                  >
-                    {positive ? "+" : ""}
-                    {formatMoney(balance, baseCurrency)}
-                  </span>
+                  />
                 </div>
               );
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            Сумма балансов всех участников равна нулю (BR-05): {myBalance >= 0 ? "+" : ""}
-            {formatMoney(myBalance, baseCurrency)} — ваш текущий баланс.
+            Плюс — вам должны, минус — должны вы. Сумма балансов всех участников всегда равна нулю. Ваш баланс:{" "}
+            {myBalance >= 0 ? "+" : ""}
+            {formatMoney(myBalance, baseCurrency)}.
           </p>
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-muted-foreground">Рекомендованные переводы</h2>
+          <SectionTitle>Рекомендованные переводы</SectionTitle>
           {recommended.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="no-transfers-needed">
-              Все расчёты сведены — переводов не требуется
-            </p>
+            <EmptyState
+              compact
+              icon={CircleCheck}
+              title="Все расчёты сведены"
+              description="Переводов не требуется"
+              data-testid="no-transfers-needed"
+            />
           ) : (
-            <div className="flex flex-col divide-y rounded-lg border">
+            <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
               {recommended.map((t, i) => (
-                <div key={i} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-sm">
-                    {memberById.get(t.fromUserId)?.display_name ?? "—"} → {memberById.get(t.toUserId)?.display_name ?? "—"}
-                  </span>
+                <div key={i} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <TransferParties fromId={t.fromUserId} toId={t.toUserId} nameOf={nameOf} />
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <span className="text-sm font-medium">{formatMoney(t.amountMinor, baseCurrency)}</span>
+                    <span className="font-heading text-base font-bold tabular-nums">
+                      {formatMoney(t.amountMinor, baseCurrency)}
+                    </span>
                     <MarkTransferDialog
                       tripId={tripId}
                       fromUserId={t.fromUserId}
                       toUserId={t.toUserId}
-                      fromDisplayName={memberById.get(t.fromUserId)?.display_name ?? "—"}
-                      toDisplayName={memberById.get(t.toUserId)?.display_name ?? "—"}
+                      fromDisplayName={nameOf(t.fromUserId)}
+                      toDisplayName={nameOf(t.toUserId)}
                       defaultAmountMinor={t.amountMinor}
                       baseCurrency={baseCurrency}
                       triggerTestId={`mark-settled-${i}`}
@@ -160,21 +190,21 @@ export function BalancesList({ tripId }: { tripId: string }) {
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-muted-foreground">Отмеченные переводы</h2>
+          <SectionTitle>История переводов</SectionTitle>
           {settlements.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Переводов пока нет</p>
+            <p className="text-sm text-muted-foreground">Отмеченных переводов пока нет</p>
           ) : (
-            <div className="flex flex-col divide-y rounded-lg border">
+            <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
               {settlements.map((s) => {
                 const canCancel = s.created_by === currentUserId || me?.role === "organizer";
                 return (
-                  <div key={s.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="text-sm">
-                      {memberById.get(s.from_user)?.display_name ?? "—"} → {memberById.get(s.to_user)?.display_name ?? "—"}
-                      <span className="text-muted-foreground"> · {formatDate(s.settled_on)}</span>
-                    </span>
+                  <div key={s.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-1">
+                      <TransferParties fromId={s.from_user} toId={s.to_user} nameOf={nameOf} />
+                      <span className="text-xs text-muted-foreground">{formatDate(s.settled_on)}</span>
+                    </div>
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
-                      <span className="text-sm font-medium">{formatMoney(s.amount_minor, baseCurrency)}</span>
+                      <span className="text-sm font-semibold tabular-nums">{formatMoney(s.amount_minor, baseCurrency)}</span>
                       {canCancel && (
                         <Button
                           size="sm"
@@ -194,10 +224,38 @@ export function BalancesList({ tripId }: { tripId: string }) {
           )}
         </section>
 
-        <Link href={`/trips/${tripId}/expenses`} className="text-sm text-primary hover:underline">
+        <Link
+          href={`/trips/${tripId}/expenses`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+        >
           Смотреть все расходы
+          <ArrowRight className="size-4" />
         </Link>
-      </div>
+      </TripPageBody>
     </>
+  );
+}
+
+function TransferParties({
+  fromId,
+  toId,
+  nameOf,
+}: {
+  fromId: string;
+  toId: string;
+  nameOf: (id: string) => string;
+}) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+      <span className="flex items-center gap-1.5">
+        <MemberAvatar name={nameOf(fromId)} seed={fromId} size="xs" />
+        <span className="font-medium">{nameOf(fromId)}</span>
+      </span>
+      <ArrowRight className="size-4 text-muted-foreground" aria-label="переводит" />
+      <span className="flex items-center gap-1.5">
+        <MemberAvatar name={nameOf(toId)} seed={toId} size="xs" />
+        <span className="font-medium">{nameOf(toId)}</span>
+      </span>
+    </span>
   );
 }

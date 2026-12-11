@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/nav/app-header";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CalendarDays, Luggage, Plus, Users } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/common/empty-state";
+import { SignedAmount } from "@/components/common/signed-amount";
 import { createClient } from "@/lib/supabase/client";
 import { getUserTripSummaries, type UserTripSummary } from "@/lib/supabase/trip-data";
 import { queryKeys } from "@/lib/query-keys";
 import { useCurrentUserId } from "@/hooks/use-current-user";
 import { formatDate } from "@/lib/format-date";
-import { formatMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 type TripStatus = "current" | "upcoming" | "past";
 
@@ -27,31 +30,71 @@ function tripStatus(trip: UserTripSummary): TripStatus {
 }
 
 const GROUPS: { status: TripStatus; title: string }[] = [
-  { status: "current", title: "Текущие" },
+  { status: "current", title: "Сейчас в пути" },
   { status: "upcoming", title: "Предстоящие" },
   { status: "past", title: "Прошедшие" },
 ];
 
+const STATUS_STYLE: Record<TripStatus, { label: string; className: string; band: string }> = {
+  current: {
+    label: "Идёт сейчас",
+    className: "bg-success/15 text-success",
+    band: "from-emerald-400/80 to-teal-500/80",
+  },
+  upcoming: {
+    label: "Скоро",
+    className: "bg-primary/10 text-primary",
+    band: "from-sky-400/80 to-indigo-500/70",
+  },
+  past: {
+    label: "Завершена",
+    className: "bg-muted text-muted-foreground",
+    band: "from-slate-300 to-slate-400/80",
+  },
+};
+
+function membersLabel(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} участник`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} участника`;
+  return `${count} участников`;
+}
+
 function TripCard({ trip }: { trip: UserTripSummary }) {
-  const balancePositive = trip.personal_balance_minor >= 0;
+  const status = tripStatus(trip);
+  const style = STATUS_STYLE[status];
 
   return (
-    <Link href={`/trips/${trip.id}`} data-testid={`trip-card-${trip.id}`}>
-      <Card className="transition-colors hover:bg-secondary/40">
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-2 text-base">{trip.title}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {formatDate(trip.start_date)} – {formatDate(trip.end_date)} · {trip.member_count} участников
-          </span>
-          {trip.personal_balance_minor !== 0 && (
-            <Badge variant={balancePositive ? "default" : "destructive"}>
-              {balancePositive ? "+" : ""}
-              {formatMoney(trip.personal_balance_minor, trip.base_currency)}
-            </Badge>
-          )}
-        </CardContent>
+    <Link
+      href={`/trips/${trip.id}`}
+      data-testid={`trip-card-${trip.id}`}
+      className="group rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <Card className="h-full gap-0 py-0 transition-all group-hover:-translate-y-0.5 group-hover:shadow-md">
+        <div className={cn("h-1.5 bg-gradient-to-r", style.band)} />
+        <div className="flex flex-1 flex-col gap-4 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="line-clamp-2 text-lg font-bold">{trip.title}</h3>
+            <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", style.className)}>
+              {style.label}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <CalendarDays className="size-4" aria-hidden />
+              {formatDate(trip.start_date)} – {formatDate(trip.end_date)}
+            </span>
+            <span className="flex items-center gap-2">
+              <Users className="size-4" aria-hidden />
+              {membersLabel(trip.member_count)}
+            </span>
+          </div>
+          <div className="mt-auto flex items-center justify-between border-t pt-3 text-sm">
+            <span className="text-muted-foreground">Ваш баланс</span>
+            <SignedAmount amountMinor={trip.personal_balance_minor} currency={trip.base_currency} />
+          </div>
+        </div>
       </Card>
     </Link>
   );
@@ -70,20 +113,42 @@ export default function TripsPage() {
   return (
     <>
       <AppHeader />
-      <div className="mx-auto flex max-w-3xl flex-col gap-8 p-4 md:p-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Мои поездки</h1>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 md:px-8 md:py-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold md:text-3xl">Мои поездки</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Маршруты, расходы и балансы ваших путешествий</p>
+          </div>
           <Link href="/trips/new" data-testid="new-trip-button" className={buttonVariants({})}>
+            <Plus />
             Новая поездка
           </Link>
         </div>
 
-        {isLoading && <p className="text-sm text-muted-foreground">Загрузка…</p>}
+        {(isLoading || userId === null) && !trips && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex flex-col gap-4 rounded-xl border bg-card p-5">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-1/3" />
+              </div>
+            ))}
+          </div>
+        )}
 
         {trips && trips.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Пока нет поездок. Создайте первую или перейдите по ссылке-приглашению.
-          </p>
+          <EmptyState
+            icon={Luggage}
+            title="Пока нет поездок"
+            description="Создайте первую поездку и пригласите друзей или откройте ссылку-приглашение от организатора."
+            action={
+              <Link href="/trips/new" className={buttonVariants({})}>
+                <Plus />
+                Создать поездку
+              </Link>
+            }
+          />
         )}
 
         {trips &&
@@ -92,9 +157,11 @@ export default function TripsPage() {
             if (groupTrips.length === 0) return null;
 
             return (
-              <section key={group.status} className="flex flex-col gap-3">
-                <h2 className="text-sm font-medium text-muted-foreground">{group.title}</h2>
-                <div className="flex flex-col gap-3">
+              <section key={group.status} className="flex flex-col gap-4">
+                <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                  {group.title} <span className="font-normal">· {groupTrips.length}</span>
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
                   {groupTrips.map((trip) => (
                     <TripCard key={trip.id} trip={trip} />
                   ))}

@@ -47,7 +47,7 @@ export default function UpdatePasswordPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Новый пароль</CardTitle>
+        <CardTitle className="text-xl">Новый пароль</CardTitle>
         <CardDescription>Придумайте пароль не короче 8 символов</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -76,14 +76,14 @@ export default function UpdatePasswordPage() {
             )}
           </div>
           {formError && (
-            <p className="text-sm text-destructive" data-testid="update-password-form-error">
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="update-password-form-error">
               {formError}{" "}
               <Link href="/reset-password" className="underline">
                 Запросить ссылку
               </Link>
             </p>
           )}
-          <Button className="w-full" type="submit" disabled={isSubmitting} data-testid="update-password-submit">
+          <Button size="lg" className="w-full" type="submit" disabled={isSubmitting} data-testid="update-password-submit">
             Сохранить пароль
           </Button>
         </form>

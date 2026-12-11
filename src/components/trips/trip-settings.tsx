@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
+import { ListSkeleton } from "@/components/common/loading-state";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { TripHeader } from "@/components/trips/trip-header";
+import { TripHeader, TripPageBody } from "@/components/trips/trip-header";
 import { createClient } from "@/lib/supabase/client";
 import { getTrip, getTripExpenses, type TripRow } from "@/lib/supabase/trip-data";
 import { queryKeys } from "@/lib/query-keys";
@@ -41,8 +41,10 @@ export function TripSettings({ tripId }: { tripId: string }) {
   if (!trip) {
     return (
       <>
-        <TripHeader title="Настройки поездки" />
-        <p className="p-4 text-sm text-muted-foreground md:p-6">Загрузка…</p>
+        <TripHeader title="Настройки" subtitle="Параметры поездки и управление ею" />
+        <TripPageBody>
+          <ListSkeleton rows={2} />
+        </TripPageBody>
       </>
     );
   }
@@ -88,9 +90,10 @@ function TripSettingsForm({ tripId, trip, hasExpenses }: { tripId: string; trip:
 
   return (
     <>
-      <TripHeader title="Настройки поездки" />
+      <TripHeader title="Настройки" subtitle="Параметры поездки и управление ею" />
 
-      <div className="mx-auto flex max-w-lg flex-col gap-6 p-4 md:p-6">
+      <TripPageBody>
+        <div className="flex max-w-2xl flex-col gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Параметры</CardTitle>
@@ -116,7 +119,7 @@ function TripSettingsForm({ tripId, trip, hasExpenses }: { tripId: string; trip:
                 data-testid="settings-description"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="settings-start">Дата начала</Label>
                 <Input
@@ -143,16 +146,16 @@ function TripSettingsForm({ tripId, trip, hasExpenses }: { tripId: string; trip:
               <Input id="settings-currency" value={trip.base_currency} disabled />
               <p className="text-xs text-muted-foreground">
                 {hasExpenses
-                  ? "Нельзя изменить — по поездке уже есть расходы (BR-08)"
-                  : "Можно изменить, пока нет расходов (BR-08)"}
+                  ? "Нельзя изменить — по поездке уже есть расходы"
+                  : "Можно изменить, пока нет расходов"}
               </p>
             </div>
             {saveMutation.isError && (
-              <p className="text-sm text-destructive" data-testid="settings-error">
+              <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="settings-error">
                 Не удалось сохранить изменения.
               </p>
             )}
-            <div className="flex justify-end">
+            <div className="flex justify-end border-t pt-4">
               <Button
                 disabled={saveMutation.isPending || title.trim() === "" || endDate < startDate}
                 onClick={() => saveMutation.mutate()}
@@ -164,11 +167,10 @@ function TripSettingsForm({ tripId, trip, hasExpenses }: { tripId: string; trip:
           </CardContent>
         </Card>
 
-        <Separator />
-
-        <Card className="border-destructive/40">
+        <Card className="ring-destructive/30">
           <CardHeader>
             <CardTitle className="text-base text-destructive">Опасная зона</CardTitle>
+            <CardDescription>Удаление поездки нельзя отменить.</CardDescription>
           </CardHeader>
           <CardContent>
             <Dialog>
@@ -197,7 +199,8 @@ function TripSettingsForm({ tripId, trip, hasExpenses }: { tripId: string; trip:
             </Dialog>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      </TripPageBody>
     </>
   );
 }

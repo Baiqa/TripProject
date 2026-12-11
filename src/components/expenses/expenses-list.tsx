@@ -3,8 +3,16 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import {
+  BedDouble,
+  CarFront,
+  Plus,
+  Receipt,
+  ShoppingBag,
+  Ticket,
+  UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Select,
@@ -13,7 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TripHeader } from "@/components/trips/trip-header";
+import { EmptyState } from "@/components/common/empty-state";
+import { ListSkeleton } from "@/components/common/loading-state";
+import { TripHeader, TripPageBody } from "@/components/trips/trip-header";
 import { createClient } from "@/lib/supabase/client";
 import { getTrip, getTripExpenses, getTripMembers } from "@/lib/supabase/trip-data";
 import { queryKeys } from "@/lib/query-keys";
@@ -29,6 +39,23 @@ const CATEGORY_LABEL: Record<string, string> = {
   shopping: "Покупки",
   other: "Прочее",
 };
+
+const CATEGORY_ICON: Record<string, LucideIcon> = {
+  accommodation: BedDouble,
+  transport: CarFront,
+  food: UtensilsCrossed,
+  activities: Ticket,
+  shopping: ShoppingBag,
+  other: Receipt,
+};
+
+function expensesWord(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "расход";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "расхода";
+  return "расходов";
+}
 
 export function ExpensesList({ tripId }: { tripId: string }) {
   const supabase = createClient();
@@ -67,15 +94,23 @@ export function ExpensesList({ tripId }: { tripId: string }) {
     ...Object.fromEntries(payerIds.map((id) => [id, memberById.get(id)?.display_name ?? "—"])),
   };
 
+  const hasExpenses = (expenses ?? []).length > 0;
+  const addButton = canAddExpense && (
+    <Link href={`/trips/${tripId}/expenses/new`} className={buttonVariants({})} data-testid="new-expense-button">
+      <Plus />
+      Добавить расход
+    </Link>
+  );
+
   return (
     <>
-      <TripHeader title="Расходы" subtitle={`${filtered.length} расходов`} />
+      <TripHeader title="Расходы" subtitle={`${filtered.length} ${expensesWord(filtered.length)}`} actions={addButton} />
 
-      <div className="flex flex-col gap-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
+      <TripPageBody>
+        {hasExpenses && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <Select value={category} items={categoryItems} onValueChange={(v) => setCategory(v ?? "all")}>
-              <SelectTrigger className="w-40" data-testid="filter-category">
+              <SelectTrigger className="w-full sm:w-48" data-testid="filter-category">
                 <SelectValue placeholder="Категория" />
               </SelectTrigger>
               <SelectContent>
@@ -89,7 +124,7 @@ export function ExpensesList({ tripId }: { tripId: string }) {
             </Select>
 
             <Select value={payer} items={payerItems} onValueChange={(v) => setPayer(v ?? "all")}>
-              <SelectTrigger className="w-40" data-testid="filter-payer">
+              <SelectTrigger className="w-full sm:w-48" data-testid="filter-payer">
                 <SelectValue placeholder="Плательщик" />
               </SelectTrigger>
               <SelectContent>
@@ -102,56 +137,71 @@ export function ExpensesList({ tripId }: { tripId: string }) {
               </SelectContent>
             </Select>
           </div>
+        )}
 
-          {canAddExpense && (
-            <Link
-              href={`/trips/${tripId}/expenses/new`}
-              className={buttonVariants({})}
-              data-testid="new-expense-button"
-            >
-              Добавить расход
-            </Link>
-          )}
-        </div>
+        {!expenses ? (
+          <ListSkeleton rows={4} />
+        ) : !hasExpenses ? (
+          <EmptyState
+            icon={Receipt}
+            title="Расходов пока нет"
+            description="Добавьте первый расход — он разделится между участниками, а балансы пересчитаются автоматически."
+            action={
+              canAddExpense && (
+                <Link href={`/trips/${tripId}/expenses/new`} className={buttonVariants({ variant: "outline" })}>
+                  <Plus />
+                  Добавить первый расход
+                </Link>
+              )
+            }
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState compact icon={Receipt} title="Ничего не найдено" description="Измените фильтры, чтобы увидеть расходы." />
+        ) : (
+          <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
+            {filtered.map((expense) => {
+              const payerMember = memberById.get(expense.payer_id);
+              const Icon = CATEGORY_ICON[expense.category] ?? Receipt;
 
-        <div className="flex flex-col divide-y rounded-lg border">
-          {filtered.map((expense) => {
-            const payerMember = memberById.get(expense.payer_id);
-
-            return (
-              <Link
-                key={expense.id}
-                href={`/trips/${tripId}/expenses/${expense.id}`}
-                className="flex items-center justify-between gap-3 p-3 hover:bg-secondary/40"
-                data-testid={`expense-row-${expense.id}`}
-              >
-                <div className="flex items-center gap-3">
-                  <Avatar className="size-8">
-                    <AvatarFallback className="text-xs">{payerMember?.display_name.slice(0, 2) ?? "—"}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="text-sm font-medium">{expense.title}</p>
-                    <p className="text-xs text-muted-foreground">
+              return (
+                <Link
+                  key={expense.id}
+                  href={`/trips/${tripId}/expenses/${expense.id}`}
+                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60"
+                  data-testid={`expense-row-${expense.id}`}
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{expense.title}</p>
+                    <p className="truncate text-xs text-muted-foreground">
                       {payerMember?.display_name ?? "—"} · {formatDate(expense.expense_date)}
                     </p>
                   </div>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="text-sm font-medium">{formatMoney(expense.amount_base_minor, baseCurrency)}</span>
-                  <Badge variant="outline">{CATEGORY_LABEL[expense.category] ?? expense.category}</Badge>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+                  <div className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatMoney(expense.amount_base_minor, baseCurrency)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {CATEGORY_LABEL[expense.category] ?? expense.category}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
-        <div className="flex justify-end gap-2 border-t pt-3 text-sm">
-          <span className="text-muted-foreground">Итого:</span>
-          <span className="font-semibold" data-testid="expenses-total">
-            {formatMoney(total, baseCurrency)}
-          </span>
-        </div>
-      </div>
+        {expenses && (
+          <div className="flex items-center justify-between rounded-xl bg-muted/70 px-4 py-3 text-sm">
+            <span className="text-muted-foreground">{category === "all" && payer === "all" ? "Итого" : "Итого по фильтру"}</span>
+            <span className="font-heading text-base font-bold tabular-nums" data-testid="expenses-total">
+              {formatMoney(total, baseCurrency)}
+            </span>
+          </div>
+        )}
+      </TripPageBody>
     </>
   );
 }
