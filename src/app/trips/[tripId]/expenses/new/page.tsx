@@ -8,9 +8,11 @@ export default async function NewExpensePage({
 
   return (
     <>
-      <TripHeader title="Новый расход" />
-      <div className="mx-auto max-w-lg p-4 md:p-6">
-        <ExpenseForm tripId={tripId} />
+      <TripHeader title="Новый расход" backHref={`/trips/${tripId}/expenses`} backLabel="К расходам" />
+      <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-8">
+        <div className="max-w-2xl">
+          <ExpenseForm tripId={tripId} />
+        </div>
       </div>
     </>
   );

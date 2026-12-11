@@ -55,7 +55,7 @@ function RegisterForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Регистрация</CardTitle>
+        <CardTitle className="text-xl">Регистрация</CardTitle>
         <CardDescription>Займёт меньше минуты</CardDescription>
       </CardHeader>
       <CardContent>
@@ -105,11 +105,11 @@ function RegisterForm() {
             )}
           </div>
           {formError && (
-            <p className="text-sm text-destructive" data-testid="register-form-error">
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="register-form-error">
               {formError}
             </p>
           )}
-          <Button className="w-full" type="submit" disabled={isSubmitting} data-testid="register-submit">
+          <Button size="lg" className="w-full" type="submit" disabled={isSubmitting} data-testid="register-submit">
             Создать аккаунт
           </Button>
         </form>

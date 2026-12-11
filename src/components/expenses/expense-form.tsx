@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { ListSkeleton } from "@/components/common/loading-state";
+import { MemberAvatar } from "@/components/common/member-avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,11 +76,7 @@ export function ExpenseForm({ tripId, expenseId }: { tripId: string; expenseId?:
   });
 
   if (!trip || !members || (isEdit && !expenseData)) {
-    return (
-      <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">Загрузка…</CardContent>
-      </Card>
-    );
+    return <ListSkeleton rows={3} />;
   }
 
   const activeMembers = members.filter((m) => m.status === "active");
@@ -217,10 +215,7 @@ function ExpenseFormFields({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{isEdit ? "Изменить расход" : "Новый расход"}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <Label htmlFor="expense-title">Название</Label>
           <Input
@@ -232,7 +227,7 @@ function ExpenseFormFields({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="expense-amount">Сумма ({baseCurrency})</Label>
             <Input
@@ -261,11 +256,15 @@ function ExpenseFormFields({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="expense-payer">Плательщик</Label>
-            <Select value={payerId} onValueChange={(value) => setPayerId(value ?? "")}>
-              <SelectTrigger id="expense-payer" data-testid="expense-payer">
+            <Select
+              value={payerId}
+              items={Object.fromEntries(activeMembers.map((m) => [m.user_id, m.display_name]))}
+              onValueChange={(value) => setPayerId(value ?? "")}
+            >
+              <SelectTrigger id="expense-payer" className="w-full" data-testid="expense-payer">
                 <SelectValue placeholder="Выберите плательщика" />
               </SelectTrigger>
               <SelectContent>
@@ -279,8 +278,8 @@ function ExpenseFormFields({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="expense-category">Категория</Label>
-            <Select value={category} onValueChange={(value) => setCategory(value ?? "other")}>
-              <SelectTrigger id="expense-category" data-testid="expense-category">
+            <Select value={category} items={CATEGORY_LABEL} onValueChange={(value) => setCategory(value ?? "other")}>
+              <SelectTrigger id="expense-category" className="w-full" data-testid="expense-category">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -296,14 +295,18 @@ function ExpenseFormFields({
 
         <div className="flex flex-col gap-2">
           <Label>Участники расхода</Label>
-          <div className="flex flex-col gap-2 rounded-md border p-3">
+          <div className="flex flex-col divide-y overflow-hidden rounded-lg border">
             {activeMembers.map((member) => (
-              <label key={member.user_id} className="flex items-center gap-2 text-sm">
+              <label
+                key={member.user_id}
+                className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-muted/60"
+              >
                 <Checkbox
                   checked={participantIds.includes(member.user_id)}
                   onCheckedChange={() => toggleParticipant(member.user_id)}
                   data-testid={`expense-participant-${member.user_id}`}
                 />
+                <MemberAvatar name={member.display_name} seed={member.user_id} size="xs" />
                 {member.display_name}
               </label>
             ))}
@@ -313,7 +316,7 @@ function ExpenseFormFields({
         <div className="flex flex-col gap-3">
           <Label>Деление</Label>
           <Tabs value={splitType} onValueChange={(v) => setSplitType(v as "equal" | "exact")}>
-            <TabsList>
+            <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="equal" data-testid="split-equal-tab">
                 Поровну
               </TabsTrigger>
@@ -324,13 +327,13 @@ function ExpenseFormFields({
           </Tabs>
 
           {splitType === "equal" ? (
-            <div className="flex flex-col divide-y rounded-md border text-sm">
+            <div className="flex flex-col divide-y rounded-lg border bg-muted/30 text-sm">
               {participantIds.map((id) => {
                 const member = activeMembers.find((m) => m.user_id === id);
                 return (
-                  <div key={id} className="flex justify-between px-3 py-2">
+                  <div key={id} className="flex justify-between px-3 py-2.5">
                     <span>{member?.display_name}</span>
-                    <span className="font-medium">{formatMoney(equalPreview[id] ?? 0, baseCurrency)}</span>
+                    <span className="font-medium tabular-nums">{formatMoney(equalPreview[id] ?? 0, baseCurrency)}</span>
                   </div>
                 );
               })}
@@ -366,12 +369,12 @@ function ExpenseFormFields({
         </div>
 
         {mutation.isError && (
-          <p className="text-sm text-destructive" data-testid="expense-submit-error">
+          <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="expense-submit-error">
             Не удалось сохранить расход. Проверьте данные и попробуйте снова.
           </p>
         )}
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
           <Link href={`/trips/${tripId}/expenses`} className={buttonVariants({ variant: "outline" })}>
             Отмена
           </Link>

@@ -93,7 +93,7 @@ export function SegmentFormDialog({
             <Input id="segment-place" maxLength={200} data-testid="segment-place" {...register("place")} />
             {errors.place && <p className="text-sm text-destructive">{errors.place.message}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="segment-start">Дата начала</Label>
               <Input
@@ -147,7 +147,11 @@ export function SegmentFormDialog({
             />
             {errors.memberIds && <p className="text-sm text-destructive">{errors.memberIds.message}</p>}
           </div>
-          {mutation.error && <p className="text-sm text-destructive">Не удалось сохранить: {mutation.error.message}</p>}
+          {mutation.error && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              Не удалось сохранить: {mutation.error.message}
+            </p>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending} data-testid="segment-submit">
               {segment ? "Сохранить" : "Создать сегмент"}

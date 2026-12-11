@@ -52,12 +52,12 @@ function ResetRequestForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Восстановление пароля</CardTitle>
+        <CardTitle className="text-xl">Восстановление пароля</CardTitle>
         <CardDescription>Отправим ссылку для сброса пароля на почту</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {linkError && !sent && (
-          <p className="text-sm text-destructive" data-testid="reset-link-error">
+          <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="reset-link-error">
             Ссылка недействительна или устарела. Запросите новую.
           </p>
         )}
@@ -83,11 +83,11 @@ function ResetRequestForm() {
               )}
             </div>
             {formError && (
-              <p className="text-sm text-destructive" data-testid="reset-form-error">
+              <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="reset-form-error">
                 {formError}
               </p>
             )}
-            <Button className="w-full" type="submit" disabled={isSubmitting} data-testid="reset-submit">
+            <Button size="lg" className="w-full" type="submit" disabled={isSubmitting} data-testid="reset-submit">
               Отправить ссылку
             </Button>
           </form>

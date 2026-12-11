@@ -28,7 +28,16 @@ function toInputDateTime(value: string | null): string {
 
 function itemToDefaults(item?: ItineraryItemRow): ItineraryItemInput {
   if (!item) {
-    return { type: "other", title: "", startsAt: "", endsAt: "", place: "", bookingUrl: "", note: "", segmentId: NO_SEGMENT };
+    return {
+      type: "other",
+      title: "",
+      startsAt: "",
+      endsAt: "",
+      place: "",
+      bookingUrl: "",
+      note: "",
+      segmentId: NO_SEGMENT,
+    };
   }
   return {
     type: item.type as ItineraryItemType,
@@ -95,7 +104,7 @@ export function ItemFormDialog({
             <Input id="item-title" maxLength={150} data-testid="item-title" {...register("title")} />
             {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="item-type">Тип</Label>
               <Controller
@@ -103,7 +112,7 @@ export function ItemFormDialog({
                 name="type"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={(v) => field.onChange(v ?? "other")}>
-                    <SelectTrigger id="item-type" data-testid="item-type">
+                    <SelectTrigger id="item-type" className="w-full" data-testid="item-type">
                       <SelectValue>{(v: ItineraryItemType) => ITINERARY_TYPE_LABEL[v]}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -124,7 +133,7 @@ export function ItemFormDialog({
                 name="segmentId"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={(v) => field.onChange(v ?? NO_SEGMENT)}>
-                    <SelectTrigger id="item-segment" data-testid="item-segment">
+                    <SelectTrigger id="item-segment" className="w-full" data-testid="item-segment">
                       <SelectValue>
                         {(v: string) => segments.find((s) => s.id === v)?.title ?? "Без сегмента"}
                       </SelectValue>
@@ -142,7 +151,7 @@ export function ItemFormDialog({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="item-starts">Начало</Label>
               <Input id="item-starts" type="datetime-local" data-testid="item-starts-at" {...register("startsAt")} />
@@ -167,7 +176,11 @@ export function ItemFormDialog({
             <Label htmlFor="item-note">Заметка</Label>
             <Textarea id="item-note" maxLength={1000} data-testid="item-note" {...register("note")} />
           </div>
-          {mutation.error && <p className="text-sm text-destructive">Не удалось сохранить: {mutation.error.message}</p>}
+          {mutation.error && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              Не удалось сохранить: {mutation.error.message}
+            </p>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending} data-testid="item-submit">
               {item ? "Сохранить" : "Добавить"}

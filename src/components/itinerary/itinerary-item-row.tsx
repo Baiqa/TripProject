@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format-date";
 import type { ItineraryItemRow as ItemRow } from "@/lib/supabase/trip-data";
 import type { ItineraryItemType } from "@/lib/validation/itinerary";
-import { ITINERARY_TYPE_LABEL } from "./itinerary-labels";
+import { ITINERARY_TYPE_LABEL, ItineraryTypeIcon } from "./itinerary-labels";
 
 export function ItineraryItemRow({
   item,
@@ -19,8 +19,11 @@ export function ItineraryItemRow({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 p-3" data-testid="itinerary-item">
-      <div className="min-w-0">
+    <div className="flex items-center gap-3 px-4 py-3" data-testid="itinerary-item">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <ItineraryTypeIcon type={item.type} className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" data-testid="itinerary-item-title">
           {item.title}
         </p>
@@ -28,19 +31,19 @@ export function ItineraryItemRow({
           {ITINERARY_TYPE_LABEL[item.type as ItineraryItemType] ?? item.type}
           {item.place && ` · ${item.place}`}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground tabular-nums">
           {formatDateTime(item.starts_at)}
           {item.ends_at && ` – ${formatDateTime(item.ends_at)}`}
         </p>
       </div>
       {canEdit && (
-        <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" size="icon" aria-label="Изменить элемент" onClick={onEdit} data-testid="edit-item-button">
+        <div className="flex shrink-0 gap-0.5">
+          <Button variant="ghost" size="icon-sm" aria-label="Изменить элемент" onClick={onEdit} data-testid="edit-item-button">
             <Pencil />
           </Button>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             aria-label="Удалить элемент"
             onClick={onDelete}
             data-testid="delete-item-button"

@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import type { ItineraryItemRow as ItemRow, SegmentRow } from "@/lib/supabase/trip-data";
 import { ItineraryItemRow } from "./itinerary-item-row";
 
@@ -37,42 +38,52 @@ export function ItineraryTimeline({
   onDeleteItem: (item: ItemRow) => void;
 }) {
   return (
-    <>
-      {enumerateDates(tripStart, tripEnd).map((day, index) => {
-        const activeSegments = segments.filter((s) => day >= s.start_date && day <= s.end_date);
-        const dayItems = items.filter((i) => i.starts_at.startsWith(day));
+    <div className="flex flex-col gap-3">
+      <h2 className="text-base font-semibold">По дням</h2>
+      <ol className="relative flex flex-col gap-6 border-l-2 border-border pl-5 md:pl-6">
+        {enumerateDates(tripStart, tripEnd).map((day, index) => {
+          const activeSegments = segments.filter((s) => day >= s.start_date && day <= s.end_date);
+          const dayItems = items.filter((i) => i.starts_at.startsWith(day));
 
-        return (
-          <section key={day} className="flex flex-col gap-2" data-testid={`itinerary-day-${day}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold">
-                День {index + 1} · {formatDate(day)}
-              </h2>
-              {activeSegments.map((segment) => (
-                <Badge key={segment.id} variant="secondary">
-                  {segment.title}
-                </Badge>
-              ))}
-            </div>
-
-            {dayItems.length === 0 ? (
-              <p className="pl-1 text-sm text-muted-foreground">Элементов маршрута нет</p>
-            ) : (
-              <div className="flex flex-col divide-y rounded-lg border">
-                {dayItems.map((item) => (
-                  <ItineraryItemRow
-                    key={item.id}
-                    item={item}
-                    canEdit={canEdit}
-                    onEdit={() => onEditItem(item)}
-                    onDelete={() => onDeleteItem(item)}
-                  />
+          return (
+            <li key={day} className="relative flex flex-col gap-2" data-testid={`itinerary-day-${day}`}>
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-1 -left-[27px] size-3 rounded-full border-2 border-background md:-left-[31px]",
+                  dayItems.length > 0 ? "bg-primary" : "bg-border",
+                )}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold">
+                  День {index + 1} · {formatDate(day)}
+                </h3>
+                {activeSegments.map((segment) => (
+                  <Badge key={segment.id} variant="secondary">
+                    {segment.title}
+                  </Badge>
                 ))}
               </div>
-            )}
-          </section>
-        );
-      })}
-    </>
+
+              {dayItems.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Ничего не запланировано</p>
+              ) : (
+                <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
+                  {dayItems.map((item) => (
+                    <ItineraryItemRow
+                      key={item.id}
+                      item={item}
+                      canEdit={canEdit}
+                      onEdit={() => onEditItem(item)}
+                      onDelete={() => onDeleteItem(item)}
+                    />
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

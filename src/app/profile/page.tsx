@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppHeader } from "@/components/nav/app-header";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Check } from "lucide-react";
+import { MemberAvatar } from "@/components/common/member-avatar";
+import { ListSkeleton } from "@/components/common/loading-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -25,7 +27,9 @@ export default function ProfilePage() {
     return (
       <>
         <AppHeader />
-        <p className="p-4 text-sm text-muted-foreground md:p-6">Загрузка…</p>
+        <div className="mx-auto w-full max-w-2xl px-4 py-8 md:px-8 md:py-10">
+          <ListSkeleton rows={1} />
+        </div>
       </>
     );
   }
@@ -56,23 +60,22 @@ function ProfileForm({
     },
   });
 
-  const initials = name ? name.slice(0, 2).toUpperCase() : "—";
-
   return (
     <>
       <AppHeader />
-      <div className="mx-auto flex max-w-md flex-col gap-6 p-4 md:p-6">
-        <h1 className="text-2xl font-semibold">Профиль</h1>
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8 md:px-8 md:py-10">
+        <div>
+          <h1 className="text-2xl font-bold md:text-3xl">Профиль</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Так вас видят другие участники поездок</p>
+        </div>
 
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Аккаунт</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <Avatar className="size-14">
-                <AvatarFallback className="text-lg">{initials}</AvatarFallback>
-              </Avatar>
+          <CardContent className="flex flex-col gap-5">
+            <div className="flex items-center gap-4">
+              <MemberAvatar name={name} seed={userId} size="lg" />
               <Button variant="outline" size="sm" disabled data-testid="upload-avatar">
                 Загрузить аватар
               </Button>
@@ -94,12 +97,18 @@ function ProfileForm({
             </div>
 
             {saveMutation.isError && (
-              <p className="text-sm text-destructive" data-testid="profile-error">
+              <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="profile-error">
                 Не удалось сохранить профиль.
               </p>
             )}
 
-            <div className="flex justify-end">
+            <div className="flex items-center justify-end gap-3 border-t pt-4">
+              {saveMutation.isSuccess && !saveMutation.isPending && (
+                <span className="inline-flex items-center gap-1 text-sm text-success">
+                  <Check className="size-4" />
+                  Сохранено
+                </span>
+              )}
               <Button
                 disabled={saveMutation.isPending || name.trim() === ""}
                 onClick={() => saveMutation.mutate()}

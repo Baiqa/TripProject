@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { TripHeader } from "@/components/trips/trip-header";
+import { Layers, Plus } from "lucide-react";
+import { ListSkeleton } from "@/components/common/loading-state";
+import { TripHeader, TripPageBody } from "@/components/trips/trip-header";
 import { useCurrentUserId } from "@/hooks/use-current-user";
 import { useItineraryData } from "@/hooks/use-itinerary-data";
 import { createClient } from "@/lib/supabase/client";
@@ -45,8 +47,10 @@ export function ItineraryView({ tripId }: { tripId: string }) {
   if (!trip || !members || !segments || !segmentMembers || !items) {
     return (
       <>
-        <TripHeader title="Маршрут" subtitle="Таймлайн по дням" />
-        <p className="p-4 text-sm text-muted-foreground md:p-6">Загрузка…</p>
+        <TripHeader title="Маршрут" subtitle="План поездки по дням" />
+        <TripPageBody>
+          <ListSkeleton rows={4} />
+        </TripPageBody>
       </>
     );
   }
@@ -70,23 +74,30 @@ export function ItineraryView({ tripId }: { tripId: string }) {
 
   return (
     <>
-      <TripHeader title="Маршрут" subtitle="Таймлайн по дням" />
+      <TripHeader
+        title="Маршрут"
+        subtitle="План поездки по дням"
+        actions={
+          canEdit && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => setSegmentForm({ key: ++formKey })}
+                data-testid="add-segment-button"
+              >
+                <Layers />
+                Сегмент
+              </Button>
+              <Button onClick={() => setItemForm({ key: ++formKey })} data-testid="add-itinerary-item-button">
+                <Plus />
+                Элемент маршрута
+              </Button>
+            </>
+          )
+        }
+      />
 
-      <div className="flex flex-col gap-6 p-4 md:p-6">
-        {canEdit && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setSegmentForm({ key: ++formKey })}
-              data-testid="add-segment-button"
-            >
-              Добавить сегмент
-            </Button>
-            <Button onClick={() => setItemForm({ key: ++formKey })} data-testid="add-itinerary-item-button">
-              Добавить элемент маршрута
-            </Button>
-          </div>
-        )}
+      <TripPageBody>
 
         <SegmentList
           segments={segments}
@@ -106,7 +117,7 @@ export function ItineraryView({ tripId }: { tripId: string }) {
           onEditItem={(item) => setItemForm({ key: ++formKey, entity: item })}
           onDeleteItem={(item) => openDelete({ kind: "item", item })}
         />
-      </div>
+      </TripPageBody>
 
       {segmentForm && (
         <SegmentFormDialog
