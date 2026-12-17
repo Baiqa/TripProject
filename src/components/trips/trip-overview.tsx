@@ -11,13 +11,15 @@ import { SignedAmount } from "@/components/common/signed-amount";
 import { ListSkeleton } from "@/components/common/loading-state";
 import { ITINERARY_TYPE_LABEL, ItineraryTypeIcon } from "@/components/itinerary/itinerary-labels";
 import { TripHeader, TripPageBody } from "@/components/trips/trip-header";
+import { CategoryBreakdown } from "@/components/trips/category-breakdown";
+import { TripProgressBadge } from "@/components/trips/trip-progress-badge";
 import { createClient } from "@/lib/supabase/client";
 import { getItineraryItems, getTrip, getTripExpenses } from "@/lib/supabase/trip-data";
 import { queryKeys } from "@/lib/query-keys";
 import { useTripBalances } from "@/hooks/use-trip-balances";
 import { useCurrentUserId } from "@/hooks/use-current-user";
 import { formatDate, formatDateTime } from "@/lib/format-date";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, summarizeByCategory } from "@/lib/money";
 import type { ItineraryItemType } from "@/lib/validation/itinerary";
 
 function StatCard({
@@ -94,6 +96,9 @@ export function TripOverview({ tripId }: { tripId: string }) {
   const myRole = activeMembers.find((m) => m.user_id === userId)?.role;
   const canAddExpense = myRole === "organizer" || myRole === "member";
   const totalExpensesMinor = (expenses ?? []).reduce((sum, e) => sum + e.amount_base_minor, 0);
+  const categoryTotals = summarizeByCategory(
+    (expenses ?? []).map((e) => ({ category: e.category, amountBaseMinor: e.amount_base_minor })),
+  );
   const personalBalance = userId ? balances[userId] ?? 0 : 0;
   const upcomingItems = [...(itineraryItems ?? [])]
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
@@ -103,7 +108,14 @@ export function TripOverview({ tripId }: { tripId: string }) {
     <>
       <TripHeader
         title={trip.title}
-        subtitle={`${formatDate(trip.start_date)} – ${formatDate(trip.end_date)} · базовая валюта ${trip.base_currency}`}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span>
+              {formatDate(trip.start_date)} – {formatDate(trip.end_date)} · базовая валюта {trip.base_currency}
+            </span>
+            <TripProgressBadge startDate={trip.start_date} endDate={trip.end_date} />
+          </span>
+        }
         actions={
           canAddExpense && (
             <Link href={`/trips/${tripId}/expenses/new`} className={buttonVariants({})}>
@@ -213,6 +225,8 @@ export function TripOverview({ tripId }: { tripId: string }) {
             </CardContent>
           </Card>
         </div>
+
+        <CategoryBreakdown totals={categoryTotals} currency={trip.base_currency} />
 
         <Link
           href={`/trips/${tripId}/balances`}
