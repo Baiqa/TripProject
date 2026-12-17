@@ -3,16 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BedDouble,
-  CarFront,
-  Plus,
-  Receipt,
-  ShoppingBag,
-  Ticket,
-  UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
+import { Plus, Receipt } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Select,
@@ -30,24 +21,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/format-date";
 import { useCurrentUserId } from "@/hooks/use-current-user";
-
-const CATEGORY_LABEL: Record<string, string> = {
-  accommodation: "Проживание",
-  transport: "Транспорт",
-  food: "Еда",
-  activities: "Развлечения",
-  shopping: "Покупки",
-  other: "Прочее",
-};
-
-const CATEGORY_ICON: Record<string, LucideIcon> = {
-  accommodation: BedDouble,
-  transport: CarFront,
-  food: UtensilsCrossed,
-  activities: Ticket,
-  shopping: ShoppingBag,
-  other: Receipt,
-};
+import { CATEGORY_ICON, CATEGORY_LABEL } from "@/components/expenses/expense-categories";
 
 function expensesWord(count: number) {
   const mod10 = count % 10;
