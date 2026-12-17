@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { TripHeader } from "@/components/trips/trip-header";
 import { ExpenseForm } from "@/components/expenses/expense-form";
+
+export const metadata: Metadata = { title: "Редактирование расхода" };
 
 export default async function EditExpensePage({
   params,
