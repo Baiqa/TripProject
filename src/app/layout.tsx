@@ -9,10 +9,11 @@ const inter = Inter({
   subsets: ["latin", "cyrillic"],
 });
 
+// Manrope — вариативный шрифт: без явного списка весов загружается один файл на подмножество.
+// Список weight: ["600", "700", "800"] ломал сборку Turbopack на Vercel (ошибка next/font/google import map).
 const manrope = Manrope({
   variable: "--font-manrope",
   subsets: ["latin", "cyrillic"],
-  weight: ["600", "700", "800"],
 });
 
 export const metadata: Metadata = {
